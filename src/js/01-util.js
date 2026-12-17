@@ -92,3 +92,23 @@ function makeNoise(seed) {
   }
   return (x, y, oct = 3) => { let s = 0, amp = 1, f = 1, tot = 0; for (let o = 0; o < oct; o++) { s += n(x * f, y * f) * amp; tot += amp; amp *= .5; f *= 2; } return s / tot; };
 }
+
+// ---------- language ----------
+// The game swears a lot. Mild swaps the swearing for gentler words (the insults stay) at the moment text goes on screen, so every line is
+// written once. Rules run in order, so the specific phrases go first. Case is kept: "Fuck off" becomes "Clear off", "FUCK OFF" "CLEAR OFF".
+let LANG = 'rude';
+const MILD_RULES = [
+  ['fuck-all use', 'no use'], ['fuck[- ]all', 'nothing'], ['fuck-loads', 'loads'], ['fuck you all', 'get lost, all of you'], ['fuck you', 'get lost'], ['fuck off', 'clear off'], ['fuck irons', 'forget irons'],
+  ['fuck it up', 'mess it up'], ['thank fuck', 'thank goodness'], ['fucked', 'ruined'], ['fucking', 'flipping'], ['fuck', 'flip'],
+  ['tough shit', 'tough luck'], ['little shit', 'little horror'], ['shitshow', 'mess'], ['dogshit', 'rubbish'], ['shitting it', 'scared stiff'], ['shite', 'rubbish'], ['shat', 'pooed'], ['shit', 'rubbish'],
+  ['arsehole', 'rotter'], ['arsed', 'bothered'], ['arse', 'bum'], ['bastards', 'rotters'], ['bastard', 'rotter'], ['bollocks', 'rubbish'], ['bugger', 'blast'],
+  ['pissing down', 'tipping it down'], ['pissed off', 'cross'], ['piss off', 'clear off'], ['piss', 'pop'],
+  ['witch’s tit', 'witch’s nose'], ['and the doggers', 'and the owls'], ['dame fanny adams', 'Dame Nothing at All'], ['cock it up', 'bungle it'],
+  ['wankers', 'numpties'], ['wanker', 'numpty'], ['wazzock', 'numpty'], ['bellend', 'numpty'], ['tosser', 'numpty'], ['twat', 'numpty'], ['cockwomble', 'numpty'], ['dickhead', 'numpty'], ['knobhead', 'numpty'], ['knob', 'numpty'], ['cock', 'numpty'],
+  ['knackers', 'shins'], ['prick', 'plum'], ['bitch', 'rascal'], ['tit', 'wally'],
+].map(([a, b]) => [new RegExp(`\\b${a}\\b`, 'gi'), b]);
+function mildify(s) {
+  for (const [re, to] of MILD_RULES) s = s.replace(re, m => m.length > 1 && m === m.toUpperCase() ? to.toUpperCase() : m[0] === m[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to);
+  return s;
+}
+const tidy = s => LANG === 'mild' && s ? mildify(String(s)) : s;
