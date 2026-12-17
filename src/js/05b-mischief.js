@@ -16,7 +16,7 @@ const MOVES = [
   { id: 'praise', name: 'Backhanded compliment', note: 'Free. Best on cool heads. Never starts a chase.' },
   { id: 'concede', name: '“I’ll give you that”', note: 'Free. Makes them careless, unless they’re savvy.' },
   { id: 'cough', name: 'Cough on the backswing', note: 'Free. Only while they’re lining up. Might get you glared at.', swing: true },
-  { id: 'bribe', name: 'Slip them a bribe', note: 'Costs money. Sure to work, unless they’re honest or sneaky.' },
+  { id: 'bribe', name: 'Slip them a bribe', note: 'Costs cash. Works on anyone with no morals. Which is most of them.' },
 ];
 // Applies a move to a rival and says what happened. kind: tilt, fired, sees, careless, flinch, glare, refused, bribed, crossed.
 function gameMove(pl, id, rng = Math.random) {
@@ -35,20 +35,20 @@ function gameMove(pl, id, rng = Math.random) {
 }
 // What you say. {n} is their name.
 const SAY = {
-  praise: ['Lovely swing, {n}. Really. For a beginner.', 'You’re so consistent, {n}. Shame about the direction.', 'I admire your confidence, {n}. Truly. It’s the only thing working.', 'Great hair, {n}. Keep your head down so we can all enjoy it.', 'No one hits it quite like you, {n}. Thank goodness.'],
-  concede: ['I’ll give you that one, {n}. Nobody expects miracles.', 'Go on, {n}, I’ll give you that. You’ve earned it. Somehow.', 'That’s good enough, {n}. For you.'],
-  cough: ['*cough* Sorry. Allergies.', '*COUGH* Don’t mind me.', '*hrrm-hrrm* Carry on, {n}.', '*sneeze* Pardon. Mid-swing, was it?'],
-  bribe: ['Psst, {n}. Buy yourself something nice. Like a worse lie.', 'Here’s a little something, {n}. Don’t spend it all on lessons.', '{n}, you look thirsty. Have a tenner. Well. A bit of one.'],
+  praise: ['Lovely swing, {n}. Did you learn it from a cat video?', 'You’re so consistent, {n}. Consistently shit, but consistent.', 'I admire your confidence, {n}. It’s the only thing you’ve got working, you magnificent bellend.', 'Great hair, {n}. Keep your head down so we can all enjoy it. Down. Further. There.', 'No one hits it quite like you, {n}. Thank fuck.'],
+  concede: ['I’ll give you that one, {n}. Nobody expects miracles from you.', 'Go on, {n}, pick it up. You’ve earned it. Somehow. God knows how.', 'That’s good enough, {n}. For you. Obviously.'],
+  cough: ['*cough* Sorry. Allergies. To you.', '*COUGH* Don’t mind me, I’m dying.', '*hrrm-hrrm* Carry on, {n}. Take your time. Fuck it up.', '*sneeze* Pardon. Mid-swing, was it? Whoops.'],
+  bribe: ['Psst, {n}. Here’s a little something. Go and fold your swing into the lake.', 'Here’s a little something, {n}. Don’t spend it all on lessons. You’d need more.', '{n}, you look thirsty. Here’s a few quid. Fuck off and buy a drink. Preferably slowly.'],
 };
 const REPLY = {
-  praised: ['Thank you? I think?', 'Was that a compliment? It felt like a compliment.', '…Thanks. I’m suspicious.', 'Oh. How nice. Why is that worse?'],
-  sees: ['Oh, nice try.', 'I wasn’t born yesterday, thanks.', 'Is that supposed to work?', 'Adorable.'],
-  careless: ['Oh, how kind. I’ll take it, cheers!', 'Ha! You’re too good to me.', 'Right, well. No pressure then.'],
-  flinch: ['Hey! Do you mind?!', 'Was that a cough or a cry for help?', '*flinches* Honestly!', 'Seriously? NOW?'],
-  glare: ['Cough again. I dare you.', 'Really? A cough? Really?', 'I saw that.'],
-  bribed: ['Cash? Oh. Oh no. How terribly… accidental.', 'My hand slipped. Whoops. Another one.', 'I take no responsibility for what happens next.'],
-  crossed: ['Cheers, sucker.', 'Lovely. Thanks for the donation.', 'You thought that would work? Adorable.'],
-  refused: { peggy: 'Bribery? In MY clubhouse? How dare you.', rev: 'Mammon! Get thee behind me! (And keep your money, thank you.)' },
+  praised: ['Thank you? I think?', 'Was that a compliment? It felt like a stabbing.', '…Thanks. I’m suspicious. You’re a twat.', 'Oh. How nice. Why is that worse?', 'Cheers, I think. Fuck off.'],
+  sees: ['Oh, nice try, you shifty sod.', 'I wasn’t born yesterday, thanks.', 'Is that supposed to work? Is that your plan?', 'Adorable. Pathetic. Mostly pathetic.'],
+  careless: ['Oh, how kind. I’ll take it, cheers, sucker!', 'Ha! You’re too good to me, you soft prick.', 'Right, well. No pressure then. Pressure off. Beers on.'],
+  flinch: ['Oi! Do you fucking mind?!', 'Was that a cough or a cry for help?', '*flinches* Honestly! You absolute cretin!', 'Seriously? NOW? You wazzock!'],
+  glare: ['Cough again. I dare you. I’ll hand-deliver your teeth.', 'Really? A cough? Really? You tit.', 'I saw that. I see everything. I’ll remember.'],
+  bribed: ['Cash? Oh. Oh no. How terribly… accidental.', 'My hand slipped. Whoops. Another one.', 'I take no responsibility for what happens next. Or what happened to my ethics.'],
+  crossed: ['Cheers, sucker.', 'Lovely. Thanks for the donation, you mug.', 'You thought that would work? Adorable. Idiot.'],
+  refused: { peggy: 'Bribery? In MY clubhouse? How dare you, you grubby little creature.', rev: 'Mammon! Get thee behind me! Keep your filthy money. Unless it’s for the roof fund.' },
 };
 
 // ---------- feuds ----------
@@ -74,34 +74,39 @@ function applySpat(R, pair, feuds, rng = Math.random) {
 // Full-blown arguments, played out as a scene. Each is [who, what] in turn.
 const FEUD_TALK = {
   'bunny+margot': [
-    [['margot', 'Is that a golf club or a tripod, Bunny?'], ['bunny', 'At least I have followers, Margot.'], ['margot', 'They’re called witnesses, darling. Of your swing.'], ['bunny', 'Say that again. I’m live.']],
-    [['bunny', 'Margot, babes, 1997 called. It wants its swing back.'], ['margot', 'I qualified for the Open. What did you win, a giveaway?'], ['bunny', 'Four thousand likes for a bunker shot.'], ['margot', 'Congratulations. It was the same bunker.']],
+    [['margot', 'Is that a golf club or a tripod, Bunny?'], ['bunny', 'At least I have followers, Margot. You have a restraining order.'], ['margot', 'They’re called witnesses, darling. Of your swing.'], ['bunny', 'Say that again. I’m live, you frigid cow.']],
+    [['bunny', 'Margot, babes, 1997 called. It wants its swing back.'], ['margot', 'I qualified for the Open. What did you win, a giveaway?'], ['bunny', 'Four million views for a bunker shot.'], ['margot', 'Same bunker. One of those views was me, laughing.']],
+    [['margot', 'Bunny, your swing is like your personality. Filtered and fake.'], ['bunny', 'And yours is like your marriage. Over.'], ['margot', 'Careful.'], ['bunny', 'Or what? You’ll sue? With what, your pension?']],
   ],
   'chad+peggy': [
     [['peggy', 'Do take the sunglasses off, Chad. It’s overcast. Like your prospects.'], ['chad', 'Peggy, babe, I’m a brand.'], ['peggy', 'You’re a shirt with opinions.'], ['chad', 'Okay, boomer. Of the greens committee.']],
-    [['chad', 'Nine club championships? Sounds like a low-volume market.'], ['peggy', 'And how is your portfolio, dear?'], ['chad', 'Diversified.'], ['peggy', 'Into what? Sand?']],
+    [['chad', 'Nine club championships? Sounds like a low-volume market.'], ['peggy', 'And how is your portfolio, dear?'], ['chad', 'Diversified.'], ['peggy', 'Into what? Sand? And a divorce?']],
+    [['peggy', 'Chad, dear, is that a driver or are you just pleased to see me?'], ['chad', 'Both, babe.'], ['peggy', 'Then you’ve been misinformed about the size of both.'], ['chad', 'Rude.']],
   ],
   'kev+tom': [
-    [['tom', 'Turn it down, Kev. The birds are leaving.'], ['kev', 'That’s the bass, Tom. It’s called a vibe.'], ['tom', 'It’s called trespassing.'], ['kev', 'Cheers, mate. Love you too.']],
-    [['kev', 'Tom, mate, smile. It’s free.'], ['tom', 'So is the rake. Stand in the bunker.'], ['kev', 'Nah, you’re all heart.'], ['tom', 'No. Just no.']],
+    [['tom', 'Turn it down, Kev. The birds are leaving.'], ['kev', 'That’s the bass, Tom. It’s called a vibe.'], ['tom', 'It’s called trespassing.'], ['kev', 'Cheers, mate. Love you too, you miserable old git.']],
+    [['kev', 'Tom, mate, smile. It’s free.'], ['tom', 'So is the rake. Go and stand in the bunker.'], ['kev', 'Nah, you’re all heart.'], ['tom', 'No. Just no. Piss off.']],
+    [['tom', 'I’ve seen cleaner bunkers in a landfill, Kev.'], ['kev', 'Cheers. Tom, did you just make a joke?'], ['tom', 'No.'], ['kev', 'You did. You’re dead inside, mate, but you did.']],
   ],
   'gary+rev': [
-    [['rev', 'The Lord sees what you wrote on that card, Gary.'], ['gary', 'He can’t count either, Reverend.'], ['rev', 'Thou shalt not covet thy neighbour’s four.'], ['gary', 'Thou shalt not tell the committee.']],
-    [['gary', 'Rev, was that a prayer or a slice?'], ['rev', 'It was a plea. For you.'], ['gary', 'Save it for the collection plate.'], ['rev', 'I’ll be counting that too. Honestly.']],
+    [['rev', 'The Lord sees what you wrote on that card, Gary.'], ['gary', 'He can’t count either, Reverend.'], ['rev', 'Thou shalt not covet thy neighbour’s four.'], ['gary', 'Thou shalt not tell the committee. Or I’ll tell them what’s in the collection plate.']],
+    [['gary', 'Rev, was that a prayer or a slice?'], ['rev', 'It was a plea. For you.'], ['gary', 'Save it for the collection plate.'], ['rev', 'I’ll be counting that too. Honestly, Gary. Unlike you.']],
+    [['rev', 'Gary, the Lord shall smite the cheat.'], ['gary', 'Then He’s got a long list, Rev, and you’re on it.'], ['rev', 'Pardon?'], ['gary', 'Candles. Eight quid each. Hardly a bargain, you thieving bastard.']],
   ],
 };
 // What one half of a feud says when the other has a bad shot.
 const FEUD_JAB = {
-  margot: ['Content, Bunny. Pure content.', 'Is the ring light the only thing straight, Bunny?'],
-  bunny: ['Margot, babes, the tour called. You’re cancelled.', 'Delete that one, Margot. Please.'],
-  peggy: ['How very… brave, Chad.', 'One does hope that was a practice swing, dear.'],
-  chad: ['Peggy, short squeeze much?', 'Not financial advice, Peggy, but quit.'],
-  tom: ['Told you. Bunkers.', 'Aye. That’ll be the music, Kev.'],
-  kev: ['Tom, mate, drop your shoulders!', 'Adding that to the playlist: Sad Tom, Greatest Hits.'],
-  rev: ['I shall pray for your short game, Gary.', 'The Lord saw that one. He sighed.'],
-  gary: ['That’s a penalty, Rev. I’m counting it.', 'Nice one, Rev. Four. Maybe five.'],
+  margot: ['Content, Bunny. Pure content. For the bin.', 'Is the ring light the only thing straight, Bunny?', 'Bunny, darling, that was criminal. And that’s from me.'],
+  bunny: ['Margot, babes, the tour called. You’re cancelled.', 'Delete that one, Margot. Please. For all our sakes.', 'Margot, even your swing’s got daddy issues.'],
+  peggy: ['How very… brave, Chad. And thick.', 'One does hope that was a practice swing, dear.', 'Chad, dear. That was shit.'],
+  chad: ['Peggy, short squeeze much?', 'Not financial advice, Peggy, but quit.', 'Peggy, babe, you’ve the touch of a dead badger.'],
+  tom: ['Told you. Bunkers.', 'Aye. That’ll be the music, Kev.', 'Kev, you’ve the coordination of a drunk heron.'],
+  kev: ['Tom, mate, drop your shoulders!', 'Adding that to the playlist: Sad Tom, Greatest Hits.', 'Tom, mate, you’re dead inside and your swing proves it.'],
+  rev: ['I shall pray for your short game, Gary. And your soul. In that order.', 'The Lord saw that one. He sighed. Then swore.', 'Gary, that was divine retribution. Hurts, doesn’t it?'],
+  gary: ['That’s a penalty, Rev. I’m counting it.', 'Nice one, Rev. Four. Maybe five. Maybe fuck off.', 'Rev, you’ve a better chance of a miracle than a par.'],
 };
-const SPAT_ENDS = ['NOBODY WON.', 'PETTY LEVEL: 9', 'THE COMMITTEE WILL HEAR OF THIS.', 'IT’S GETTING PERSONAL.', 'WHO STARTED IT?', 'AWKWARD FOR EVERYONE.'];
+const SPAT_ENDS = ['NOBODY WON. EVERYBODY’S A TWAT.', 'PETTY LEVEL: 9', 'THE COMMITTEE WILL HEAR OF THIS.', 'IT’S GETTING PERSONAL.', 'WHO STARTED IT? SHUT UP.', 'AWKWARD FOR EVERYONE.', 'GET A ROOM, THE PAIR OF YOU.'];
+const SPAT_WINS = ['Sit down, you’re embarrassing yourself.', 'Not my fault you can’t take it.', 'And stay down, you knob.', 'I could do this all day. It’s easy.', 'That’s what you get.'];
 
 // ---------- hazards ----------
 const HAZARDS = ['goose', 'buggy', 'sprinklers', 'gust', 'dog', 'speaker'];
@@ -124,12 +129,12 @@ function dogDrop(h, ball, rng = Math.random) {
   return null;
 }
 const HAZARD_QUIPS = {
-  goose: ['The goose has right of way. It also has opinions.', 'Welcome to the course. Population: one goose, in charge.'],
-  buggy: ['Nobody is driving that. Typical.', 'A golf buggy has taken against you personally.'],
-  sprinklers: ['The greens are slow now. You’re welcome.', 'Someone left the sprinklers on. Probably Tom. Probably on purpose.'],
-  gust: ['The wind changed. It does that. Rudely.', 'Nature is also trying to help. In a way.'],
-  dog: ['A dog has stolen your ball. At least someone wanted it.', 'Good boy. Terrible for your score, but a good boy.'],
-  speaker: ['Kev’s speaker is on again. Concentrate. Through the bass.', 'Kev has dropped the beat. And your focus.'],
+  goose: ['The goose has right of way. It also has opinions. And no sense of occasion.', 'Welcome to the course. Population: one goose, in charge, absolutely livid.', 'A goose has decided your swing is an act of war.', 'It’s a goose. It doesn’t care. It will rip your face off.'],
+  buggy: ['Nobody is driving that. Typical. This course is a shitshow.', 'A golf buggy has taken against you personally.', 'That buggy has a death wish. Yours.'],
+  sprinklers: ['The greens are slow now. You’re welcome.', 'Someone left the sprinklers on. Probably Tom. Probably on purpose.', 'Free shower. Don’t get used to it. You smell.'],
+  gust: ['The wind changed. It does that. Rudely.', 'Nature’s trying to help. Nature’s a prick.', 'The wind just blew a raspberry at your plan.'],
+  dog: ['A dog has stolen your ball. At least someone wanted it.', 'Good boy. Terrible for your score, but a good boy.', 'That dog has more game than you. And now it’s got your ball.'],
+  speaker: ['Kev’s speaker is on again. Concentrate. Through the bass. And the shite.', 'Kev has dropped the beat. And your focus. And your cool.', 'Somebody’s blasting a banger in a bunker. Guess who.'],
 };
 
 // ---------- Gary and his card ----------
@@ -148,8 +153,8 @@ function garySettle(R, ch, accuse) {
   if (ch.cheats) { b.strokes = ch.real - 1; return 'slid'; }
   return 'clean';
 }
-const GARY_TELL = ['He’s chewing the pencil and not looking at anybody.', 'His ears have gone pink.', 'He wrote that very quickly.', 'He’s humming. Gary doesn’t hum.'];
-const GARY_CALM = ['He’s writing it down like a man with nothing to hide.', 'He looks bored. Like always.', 'He’s counting on his fingers. Slowly.'];
+const GARY_TELL = ['He’s chewing the pencil and not looking at anybody.', 'His ears have gone pink.', 'He wrote that very quickly. And licked his lips.', 'He’s humming. Gary doesn’t hum. Gary’s lying.', 'He’s sweating like a pig in a pork pie factory.'];
+const GARY_CALM = ['He’s writing it down like a man with nothing to hide.', 'He looks bored. Like always.', 'He’s counting on his fingers. Slowly. Like a toddler.', 'He’s picking his nose and scoring. Multitasking.'];
 
 // ---------- side bets ----------
 const BET_STAKES = [1, 2, 5, 10], BET_WORD = { 1: 'A quid', 2: 'Two quid', 5: 'A fiver', 10: 'A tenner' };
@@ -161,9 +166,9 @@ function betOffer(o, rng = Math.random) {
   return { pl: pick(o.rivals, rng), kind, stake: pick(pool, rng) };
 }
 const betRivalWins = (kind, res) => kind === 'fairway' ? res.lie !== 'fairway' : res.lie !== 'green';
-const BET_TEXT = { fairway: 'says you won’t find this fairway.', green: 'says you’ll miss this green.' };
+const BET_TEXT = { fairway: 'says you’ll slice this into the next parish.', green: 'says you’ll miss this green like a drunk misses a toilet.' };
 const BET_JIBE = {
-  win: ['Pleasure doing business.', 'Easiest money I’ve made all week.', 'Cheers. I’ll put it towards your lessons.', 'Thank you. Do keep ‘em coming.'],
-  lose: ['Beginner’s luck. It’ll wear off.', 'Fine. Take it. I hope it chokes you.', 'You got lucky. Don’t get used to it.', 'That never happens. NEVER.'],
-  decline: ['Thought so. Coward.', 'Wise. I’d say no too, in your position.', 'Fair enough. I’d be nervous as well.'],
+  win: ['Pleasure doing business, mug.', 'Easiest money I’ve made all week.', 'Cheers. I’ll put it towards your lessons. Wait, I won’t.', 'Thank you. Keep ’em coming, you absolute gift.'],
+  lose: ['Beginner’s luck. It’ll wear off.', 'Fine. Take it. I hope it chokes you.', 'You got lucky. Don’t get used to it.', 'That never happens. NEVER. Fuck.'],
+  decline: ['Thought so. Coward.', 'Wise. I’d say no too, in your position. In your trousers.', 'Fair enough. I’d be shitting it as well.', 'Spineless. Delightful.'],
 };

@@ -42,8 +42,8 @@ const SCENES = {
     const hon = t > 1.3 && t < 2.7 ? Math.abs(Math.sin(t * 9)) : 0, face = t > 2.7;
     gooseSprite(c, gx, gy, u * 1.15, t, !face, hon * 12 + (t > 1.3 ? 8 : 0), hon);
     caption(c, 'HONK!', W * .56, capY(gy - 120 * u), seg(t, 1.3, 2.6), u, '#FFD23F');
-    bubble(c, W * .56, capY(gy - 88 * u), 'HONK.', seg(t, 1.4, 1.6) * (1 - seg(t, 2.4, 2.6)), u, W * .56, gy - 60 * u, 60);
-    bubble(c, my, capY(gy - 120 * u), 'It’s looking at me.', seg(t, .6, .85) * (1 - seg(t, 2.2, 2.4)), u, my, gy - 90 * u, 100);
+    bubble(c, W * .56, capY(gy - 88 * u), 'HONK. FUCK OFF.', seg(t, 1.4, 1.6) * (1 - seg(t, 2.4, 2.6)), u, W * .56, gy - 60 * u, 60);
+    bubble(c, my, capY(gy - 120 * u), 'It’s looking at me. It’s fucking LOOKING at me.', seg(t, .6, .85) * (1 - seg(t, 2.2, 2.4)), u, my, gy - 90 * u, 100);
   } },
   buggy: { dur: 3.9, sfx: [[.2, 'whoosh'], [.9, 'airhorn'], [1.9, 'screech']], draw(c, k) {
     const { t, u, W, gy, g } = k, bx = lerp(-130 * u, W + 140 * u, seg(t, .3, 2.5)), my = W * .3;
@@ -52,8 +52,8 @@ const SCENES = {
     chaseSprite(c, g.me, my, gy + hop, u, t, t < .9 ? 'idle' : 'shock');
     buggySprite(c, bx, gy + 6 * u, u * 1.2, t, false);
     caption(c, 'RUNAWAY BUGGY', W / 2, capY(gy - 205 * u), seg(t, .5, 3.6), u, '#FF4F8B', 26);
-    bubble(c, bx, capY(gy - 100 * u), 'Driver: nobody.', seg(t, .5, .75) * (1 - seg(t, 1.3, 1.5)), u, bx, gy - 66 * u, 90);
-    bubble(c, my, capY(gy - 110 * u), 'WHO’S DRIVING THAT?!', seg(t, 1.6, 1.85) * (1 - seg(t, 3.1, 3.4)), u, my, gy - 80 * u, 110);
+    bubble(c, bx, capY(gy - 100 * u), 'Driver: nobody. Cheers, health and safety.', seg(t, .5, .75) * (1 - seg(t, 1.3, 1.5)), u, bx, gy - 66 * u, 90);
+    bubble(c, my, capY(gy - 110 * u), 'WHO THE FUCK’S DRIVING THAT?!', seg(t, 1.6, 1.85) * (1 - seg(t, 3.1, 3.4)), u, my, gy - 80 * u, 110);
   } },
   sprinklers: { dur: 4, sfx: [[.1, 'splash'], [1.3, 'splash'], [2.5, 'splash']], draw(c, k) {
     const { t, u, W, gy, g } = k, heads = [.2, .5, .8], wet = seg(t, .5, 2.8);
@@ -63,7 +63,7 @@ const SCENES = {
     chaseSprite(c, g.me, W * .5, gy, u, t, t < 1 ? 'idle' : 'shock');
     for (let j = 0; j < 8; j++) { const q = (t * 1.6 + j / 8) % 1; ell(c, W * .5 + Math.sin(j * 3) * 20 * u, gy - 90 * u + q * 90 * u, 2 * u, 3 * u, '#bfe6ff', INK, 1); }
     caption(c, 'SOGGY!', W * .5, capY(gy - 205 * u), seg(t, .8, 4), u, '#7FC8F8');
-    bubble(c, W * .5, capY(gy - 120 * u), 'The greens are slow now.', seg(t, 1.6, 1.85), u, W * .5, gy - 90 * u, 110);
+    bubble(c, W * .5, capY(gy - 120 * u), 'Soaked. Slow greens. Cheers, sprinklers.', seg(t, 1.6, 1.85), u, W * .5, gy - 90 * u, 110);
   } },
   gust: { dur: 3.6, sfx: [[0, 'whoosh'], [.7, 'whoosh'], [1.4, 'whoosh']], draw(c, k) {
     const { t, u, W, gy, g } = k, gu = seg(t, .2, 2.8);
@@ -75,7 +75,7 @@ const SCENES = {
     const hq = seg(t, 1, 2.6), hx = hg.head.x + hq * (W - hg.head.x + 60), hy = hg.head.y - 14 * u - Math.sin(hq * 3) * 40 * u * hq;
     c.save(); c.translate(hx, hy); c.rotate(hq * 10); ell(c, 0, 4 * u, 12 * u, 4 * u, '#e8d3a2', INK, 1.8); ell(c, 0, -2 * u, 8 * u, 6 * u, '#e8d3a2', INK, 1.8); c.restore();
     caption(c, 'GUST!', W * .5, capY(gy - 150 * u), seg(t, .2, 3.6), u, '#7FC8F8');
-    bubble(c, mx, capY(gy - 118 * u), 'My hat!', seg(t, 1.2, 1.45) * (1 - seg(t, 2.8, 3)), u, mx, gy - 90 * u, 70);
+    bubble(c, mx, capY(gy - 118 * u), 'My fucking hat!', seg(t, 1.2, 1.45) * (1 - seg(t, 2.8, 3)), u, mx, gy - 90 * u, 70);
     if (g.wind) txt(c, `Wind now ${g.wind} mph`, W / 2, capY(gy + 30 * u), 15 * u, '#fff', 800);
   } },
   dog: { dur: 4.6, sfx: [[.3, 'whoosh'], [1.15, 'pop'], [2.2, 'whoosh'], [3.1, 'pop']], draw(c, k) {
@@ -87,7 +87,7 @@ const SCENES = {
     dogSprite(c, dx, gy + 4 * u, u * 1.2, t, t > 2.4 && t < 3.1 ? true : fl ? false : false, t > 1.15 && t < 3.1, t > 3.1 ? .2 : 1);
     chaseSprite(c, g.me, W * .18, gy, u, t, t < 1.3 ? 'idle' : t < 3.1 ? 'shock' : 'shrug', { flip: false });
     caption(c, 'FETCH!', W / 2, capY(gy - 120 * u), seg(t, 1.2, 3.4), u, '#FFD23F');
-    bubble(c, W * .18, capY(gy - 112 * u), t < 3.1 ? 'Hey! That’s MINE!' : (g.moved ? 'Good boy. Kind of.' : 'He just dropped it.'), seg(t, 1.4, 1.65), u, W * .18, gy - 84 * u, 120);
+    bubble(c, W * .18, capY(gy - 112 * u), t < 3.1 ? 'Oi! That’s MY ball, you furry bastard!' : (g.moved ? 'Good boy. Furry little shit.' : 'Dropped it. Useless mutt.'), seg(t, 1.4, 1.65), u, W * .18, gy - 84 * u, 120);
   } },
   speaker: { dur: 4.2, sfx: [[.2, 'airhorn'], [.9, 'thud'], [1.5, 'thud'], [2.1, 'thud'], [2.7, 'thud']], draw(c, k) {
     const { t, u, W, gy, g } = k, sh = (Math.sin(t * 40) * 2.4 * seg(t, .2, 3.6)) * u;
@@ -96,8 +96,8 @@ const SCENES = {
     for (let i = 0; i < 5; i++) { const q = (t * .8 + i * .2) % 1; c.globalAlpha = 1 - q; txt(c, i & 1 ? '♫' : '♪', W * .5 + (i - 2) * 30 * u + Math.sin(q * 6 + i) * 10 * u, gy - 70 * u - q * 70 * u, 22 * u, ['#FF4F8B', '#FFD23F', '#7FC8F8', '#3fe0c5', '#fff'][i], 900); } c.globalAlpha = 1;
     chaseSprite(c, g.kev, W * .8, gy, u, t, 'dance', { flip: true }); chaseSprite(c, g.me, W * .2, gy, u, t, 'shock'); c.restore();
     caption(c, 'BASS DROP!', W * .5, capY(gy - 150 * u), seg(t, .3, 4.2), u, '#3fe0c5');
-    bubble(c, W * .8, capY(gy - 110 * u), 'You’re welcome!', seg(t, 1.2, 1.45) * (1 - seg(t, 3.5, 3.8)), u, W * .8, gy - 80 * u, 90);
-    bubble(c, W * .2, capY(gy - 110 * u), 'I can’t HEAR my swing!', seg(t, 2, 2.25) * (1 - seg(t, 3.5, 3.8)), u, W * .2, gy - 80 * u, 110);
+    bubble(c, W * .8, capY(gy - 110 * u), 'You’re welcome, wankers!', seg(t, 1.2, 1.45) * (1 - seg(t, 3.5, 3.8)), u, W * .8, gy - 80 * u, 90);
+    bubble(c, W * .2, capY(gy - 110 * u), 'I can’t HEAR my fucking swing!', seg(t, 2, 2.25) * (1 - seg(t, 3.5, 3.8)), u, W * .2, gy - 80 * u, 110);
   } },
   feud: { dur: 8.6, sfx: [[.4, 'whoosh']], draw(c, k) {
     const { t, u, W, gy, g } = k, a = g.a, b = g.b, ax = W * .24, bx = W * .76, lines = g.talk, T0 = .7, STEP = 1.5, idx = Math.min(lines.length, Math.floor((t - T0) / STEP) + 1), done = t > T0 + STEP * lines.length;
@@ -118,10 +118,10 @@ async function maybeSpat(run) {
   const pair = rollSpat(R, feuds, k); if (!pair) return;
   const r = applySpat(R, pair, feuds); if (G.hooks.feudsChanged) G.hooks.feudsChanged();
   const a = R.players.find(p => p.id === pair[0]), b = R.players.find(p => p.id === pair[1]), talk = pick(FEUD_TALK[feudKey(...pair)]);
-  const winLine = pick(['Won that one.', 'Not my fault you can’t take it.', 'And stay down.', 'I could do this all day.']);
+  const winLine = pick(SPAT_WINS);
   if (G.hooks.fx && G.hooks.fx() === 'off') { talk.slice(0, 2).forEach(([id, line]) => chirp(R.players.find(p => p.id === id), line)); }
   else { await playScene('feud', { a, b, talk: talk.map(([id, s]) => [id, s]), winner: r.winner, loser: r.loser, heat: r.heat, end: pick(SPAT_ENDS), winLine }); if (G.run !== run) throw ABORT; }
-  toast(`${esc(r.winner.short)} won that argument. ${esc(r.loser.short)} is seething, and it will show in their golf.`, 3600);
+  toast(`${esc(r.winner.short)} won that argument. ${esc(r.loser.short)} is fuming, and it will show in their golf.`, 3600);
 }
 // A rival has a go at their sworn enemy when that enemy messes up.
 function feudJab(pl) {
@@ -138,18 +138,18 @@ async function maybeHazard(ball, run) {
   if (!id) return; G.hazCool = 4;
   const ctx = { quip: pick(HAZARD_QUIPS[id]), kev: R.players.find(p => p.id === 'kev') };
   let note = '';
-  if (id === 'goose') { me.spooked = 1; note = 'The goose has put you off. Your next swing will be wobblier.'; }
-  else if (id === 'buggy' || id === 'speaker') { me.jitter = 1; note = id === 'buggy' ? 'Your heart is racing. The meter will be too.' : 'The bass is rattling the meter. It will run fast.'; }
-  else if (id === 'sprinklers') { R.wet = true; note = 'Greens are soaked for this hole. Putts will run slow, and the preview line is lying.'; }
-  else if (id === 'gust') { const mph = Math.round(clamp(R.wind.mph + 3 + Math.random() * 6, 3, 24)), ang = Math.random() * TAU; R.wind = { x: Math.cos(ang) * mph, y: Math.sin(ang) * mph, mph, ang }; ctx.wind = mph; setWindBox(ball.lie === 'green'); note = `The wind has swung round to ${mph} mph. Check the arrow.`; }
-  else if (id === 'dog') { const p = dogDrop(h, ball); if (p) { ball.pos = p; ctx.moved = true; } note = p ? 'The dog dropped your ball somewhere else. Maybe better, maybe worse.' : 'The dog changed its mind and dropped it right back.'; }
+  if (id === 'goose') { me.spooked = 1; note = 'The goose has put you off. Your next swing will be wobblier, you big wet shirt.'; }
+  else if (id === 'buggy' || id === 'speaker') { me.jitter = 1; note = id === 'buggy' ? 'You’ve nearly shat yourself. The meter will be racing too.' : 'The bass is rattling your head. The meter will run fast.'; }
+  else if (id === 'sprinklers') { R.wet = true; note = 'Greens are soaked for this hole. Putts will run slow, and the preview line is a liar.'; }
+  else if (id === 'gust') { const mph = Math.round(clamp(R.wind.mph + 3 + Math.random() * 6, 3, 24)), ang = Math.random() * TAU; R.wind = { x: Math.cos(ang) * mph, y: Math.sin(ang) * mph, mph, ang }; ctx.wind = mph; setWindBox(ball.lie === 'green'); note = `The wind’s swung round to ${mph} mph. Check the arrow, you sheep.`; }
+  else if (id === 'dog') { const p = dogDrop(h, ball); if (p) { ball.pos = p; ctx.moved = true; } note = p ? 'The dog dropped your ball somewhere else. Maybe better, maybe worse. Dogs don’t care.' : 'The dog changed its mind and dropped it right back. Cheeky little bastard.'; }
   await playScene(id, ctx); if (G.run !== run) throw ABORT;
   toast(note, 3600); setWindBox(ball.lie === 'green');
 }
 // What is currently making your next shot worse, for the shot panel.
 function shotNotes() {
   const me = G.R.players[0], n = [];
-  if (me.shaken > 0) n.push('Rattled. Your swing is shaky.'); if (me.spooked) n.push('Spooked by the goose.'); if (me.jitter) n.push('The meter is running fast.'); if (G.R.wet && G.turn && G.turn.cat === 'putt') n.push('Soaked greens. Hit it harder.');
+  if (me.shaken > 0) n.push('Rattled. Your swing is shaky, you snivelling wreck.'); if (me.spooked) n.push('Spooked by a bloody goose.'); if (me.jitter) n.push('The meter is running fast.'); if (G.R.wet && G.turn && G.turn.cat === 'putt') n.push('Soaked greens. Hit it harder, you wet lettuce.');
   const T = G.turn; if (T && me.glitter && (T.cat === 'drive' || T.cat === 'approach')) n.push('Glitter ball: a fifth further, but it may swerve out of bounds.'); if (T && T.laser) n.push('Laser on. Aim is set to the best line.'); if (T && T.cat === 'drive' && me.gear && me.gear.driver) n.push('Gunpowder driver loaded.');
   return n.length ? `<br><small>${n.join(' ')}</small>` : '';
 }

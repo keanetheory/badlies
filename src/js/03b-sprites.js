@@ -136,12 +136,28 @@ function confetti(c, x, y, p, u, n = 26) {
   c.globalAlpha = 1;
 }
 function wrapText(c, text, maxW) { const words = text.split(' '), lines = []; let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; } lines.push(line); return lines; }
+// Everything drawn over the stage in a frame claims a rectangle (centre x, y; size w, h). A later bubble or caption that would land on one is
+// nudged up or down to the nearest free spot, and remembered by its text so it doesn't jump about from frame to frame. Returns the nudge.
+function claim(key, x, y, w, h) {
+  const S = G.slots; if (!S) return 0;
+  const M = G.slotMemo || (G.slotMemo = {}), top = STAGE_TOP + 2, bot = stageBottom() + 40, step = h + 8;
+  const hit = dy => S.some(r => Math.abs(x - r.x) < (w + r.w) / 2 + 4 && Math.abs(y + dy - r.y) < (h + r.h) / 2 + 4);
+  const inside = dy => y + dy - h / 2 >= top && y + dy + h / 2 <= bot;
+  let dy = M[key];
+  if (dy === undefined || hit(dy)) {
+    dy = null;
+    for (const n of [0, -1, 1, -2, 2, -3, 3, -4, 4]) { if (!hit(n * step) && inside(n * step)) { dy = n * step; break; } }
+    if (dy === null) dy = inside(0) ? 0 : (y - h / 2 < top ? top - (y - h / 2) : bot - (y + h / 2));
+    M[key] = dy;
+  }
+  S.push({ x, y: y + dy, w, h }); return dy;
+}
 // Speech bubble with its tail pointing at (tx, ty). (x, y) is the bubble's bottom centre.
 function bubble(c, x, y, text, p, u, tx, ty, w = 150) {
-  if (p <= 0) return; const s = backOut(clamp(p, 0, 1));
+  if (p <= 0) return; text = tidy(text); const s = backOut(clamp(p, 0, 1));
   c.save(); c.font = `700 ${13 * u}px "Bricolage Grotesque", system-ui, sans-serif`;
   const lines = wrapText(c, text, w * u), lh = 15 * u, bw = Math.max(...lines.map(l => c.measureText(l).width)) + 18 * u, bh = lines.length * lh + 12 * u;
-  x = clamp(x, bw / 2 + 6, (G.cw || 360) - bw / 2 - 6); c.translate(x, y); c.scale(s, s);
+  x = clamp(x, bw / 2 + 6, (G.cw || 360) - bw / 2 - 6); y += claim('b:' + text, x, y - bh / 2 - 4 * u, bw, bh + 8 * u); c.translate(x, y); c.scale(s, s);
   const bx = -bw / 2, by = -bh, tipx = clamp((tx == null ? x : tx) - x, -bw / 2 + 8, bw / 2 - 8), tipy = (ty == null ? y + 12 * u : ty) - y;
   c.beginPath(); c.roundRect(bx, by, bw, bh, 10 * u); c.moveTo(tipx - 6 * u, 0); c.lineTo(tipx, Math.max(8 * u, tipy)); c.lineTo(tipx + 6 * u, 0);
   c.fillStyle = '#F6FBF1'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke();
@@ -151,10 +167,11 @@ function bubble(c, x, y, text, p, u, tx, ty, w = 150) {
 }
 // Big comic caption that pops in and wobbles.
 function caption(c, text, x, y, p, u, col = '#FFD23F', size = 32) {
-  if (p <= 0) return; const s = backOut(clamp(p * 1.6, 0, 1)), a = p > .86 ? 1 - (p - .86) / .14 : 1;
+  if (p <= 0) return; text = tidy(text); const s = backOut(clamp(p * 1.6, 0, 1)), a = p > .86 ? 1 - (p - .86) / .14 : 1;
   c.save(); c.globalAlpha = Math.max(0, a); c.font = `${size * u}px Shrikhand, "Cooper Black", Georgia, serif`;
   const tw = c.measureText(text).width, cwid = G.cw || 360; if (tw > cwid - 24) c.font = `${size * u * (cwid - 24) / tw}px Shrikhand, "Cooper Black", Georgia, serif`;
   x = clamp(x, tw / 2 * Math.min(1, (cwid - 24) / tw) + 12, cwid - tw / 2 * Math.min(1, (cwid - 24) / tw) - 12);
+  y += claim('c:' + text, x, y, Math.min(tw, cwid - 24) + 10, size * u * 1.2 + 8);
   c.translate(x, y); c.rotate(-.07 + Math.sin(p * 14) * .012); c.scale(s, s); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   c.lineWidth = 8 * u; c.strokeStyle = INK; c.strokeText(text, 0, 0); c.fillStyle = col; c.fillText(text, 0, 0);
   c.restore();

@@ -5,6 +5,12 @@ const ABORT = Symbol('abort');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const G = { R: null, run: 0, cam: { x: 0, y: 0, s: 1 }, camT: { x: 0, y: 0, s: 1 }, turn: null, anim: null, fx: [], img: null, green: null, skip: false, overview: false, cw: 0, ch: 0, cyU: 0, dpr: 1, xp: {}, onEnd: null, hooks: {} };
 const TOP_PAD = 104, BOTTOM_PAD = 190;
+// Where text and animation are allowed to go, so nothing lands on top of anything else:
+//   top lane  (LANE_Y to STAGE_TOP): everything that is read, never watched. The sarcastic subtitle is drawn here while an animation plays.
+//             Toasts and rival chatter (the HTML #lanes box) sit in the same place, in separate rows, and are held back while an animation plays.
+//   stage     (STAGE_TOP to stageBottom()): the animation. Its own bubbles and captions are nudged apart by claim() in 03b-sprites.js.
+const LANE_Y = TOP_PAD + 4, LANE_H = 52, STAGE_TOP = LANE_Y + LANE_H + 8;
+const stageBottom = () => G.ch - BOTTOM_PAD + 24;
 
 function resizeCanvas() {
   const cv = $('cv'); G.cw = cv.clientWidth || 360; G.ch = cv.clientHeight || 640; G.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -103,7 +109,7 @@ function draw(now) {
     if (!st.hide) { const q = P(st.p), lift = st.z * Math.min(110, 14 + a.res.carry * .22 * Math.max(1, s)); if (lift > 1) { c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(q.x, q.y, br, br * .6, 0, 0, TAU); c.fill(); } drawBall(c, q.x, q.y - lift, br * (1 + st.z * .5), ballColor(a.ball), false); if (a.name) tag(c, q.x, q.y - lift, a.name); }
     if (st.done) { G.anim = null; a.done(); }
   }
-  G.fx = G.fx.filter(f => now - f.t0 < (f.dur || 700));
+  G.fx = G.fx.filter(f => now - f.t0 < (f.dur || 700)); G.slots = [];
   for (const f of G.fx) {
     const q = P(f.p), t = (now - f.t0) / (f.dur || 700);
     if (f.kind === 'bang') { c.save(); c.globalAlpha = 1 - t; sparkStar(c, q.x, q.y, 14 + t * 46, t * 2, '#FFD23F'); sparkStar(c, q.x, q.y, 8 + t * 24, -t * 3, '#FF6A2A'); c.restore(); puffs(c, q.x, q.y, t, 1.3, 9, '#9a9a9a', 10, 24); continue; }
@@ -128,16 +134,33 @@ function startLoop() { if (!G.running) { G.running = true; G.last = 0; requestAn
 function stopLoop() { G.running = false; }
 
 // ---------- HUD ----------
-let toastTimer = 0, chirpTimer = 0;
-function toast(html, ms = 2600) { const t = $('toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms); }
-const chirpQ = [];
-function chirp(pl, line, ai) { chirpQ.push({ pl, line, ai }); if (chirpQ.length > 3) chirpQ.shift(); if (!chirpTimer) nextChirp(); }
+// Toasts (what happened) and chirps (who said what) take turns in their own rows of the top lane. While an animation plays the lane
+// belongs to its subtitle, so both are put back in line and come out again when it ends.
+let toastTimer = 0, chirpTimer = 0, chirpNow = null, laneWake = 0;
+const toastQ = [], chirpQ = [];
+const laneBusy = () => !!(G.gag || G.chase);
+function toast(html, ms = 2600) { toastQ.push({ html: tidy(html), ms }); if (toastQ.length > 3) toastQ.shift(); pumpToast(); }
+function pumpToast() {
+  const t = $('toast'); if (toastTimer || laneBusy()) return;
+  const q = toastQ.shift(); if (!q) { t.classList.remove('show'); return; }
+  t.innerHTML = q.html; t.classList.add('show');
+  toastTimer = setTimeout(() => { toastTimer = 0; t.classList.remove('show'); setTimeout(pumpToast, 200); }, q.ms);
+}
+function chirp(pl, line, ai) { chirpQ.push({ pl, line, ai }); if (chirpQ.length > 3) chirpQ.shift(); if (!chirpTimer && !laneBusy()) nextChirp(); }
 function nextChirp() {
   const el = $('chirp'), q = chirpQ.shift();
-  if (!q) { el.classList.remove('show'); chirpTimer = 0; return; }
-  el.innerHTML = `<b>${faceOf(q.pl, 'face big') || `<i class="dot" style="background:${q.pl.color}"></i>`}${esc(q.pl.short)}</b>${esc(q.line)}`;
+  if (!q || laneBusy()) { if (q) chirpQ.unshift(q); el.classList.remove('show'); chirpTimer = 0; chirpNow = null; return; }
+  chirpNow = q; el.innerHTML = `<b>${faceOf(q.pl, 'face big') || `<i class="dot" style="background:${q.pl.color}"></i>`}${esc(q.pl.short)}</b>${esc(tidy(q.line))}`;
   el.classList.add('show'); chirpTimer = setTimeout(nextChirp, 2400 + q.line.length * 28);
 }
+// An animation is starting: clear the text rows, keeping what hasn't been read.
+function holdLane() {
+  const t = $('toast'), el = $('chirp'); clearTimeout(laneWake);
+  if (toastTimer) { clearTimeout(toastTimer); toastTimer = 0; if (t.classList.contains('show')) toastQ.unshift({ html: t.innerHTML, ms: 2000 }); }
+  if (chirpTimer) { clearTimeout(chirpTimer); chirpTimer = 0; if (chirpNow) chirpQ.unshift(chirpNow); }
+  chirpNow = null; t.classList.remove('show'); el.classList.remove('show'); G.slotMemo = {};
+}
+function resumeLane() { clearTimeout(laneWake); laneWake = setTimeout(() => { pumpToast(); if (!chirpTimer && !laneBusy()) nextChirp(); }, 260); }
 function paintMeter() {
   const T = G.turn, m = $('meter'); if (!T) return;
   const pct = v => (v + .1) / 1.25 * 100;
@@ -180,7 +203,7 @@ function updateHud() {
 }
 function modal(html) {
   return new Promise(res => {
-    const el = document.createElement('div'); el.className = 'modal'; el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+    const el = document.createElement('div'); el.className = 'modal'; el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${tidy(html)}</div>`;
     el.addEventListener('click', e => { const b = e.target.closest('[data-val]'); if (b) { el.remove(); res(b.dataset.val); } });
     $('s-play').appendChild(el); const b = el.querySelector('[data-val]'); if (b) b.focus({ preventScroll: true });
   });
@@ -253,7 +276,7 @@ async function fire() {
   if (res.ace && G.hooks.ace) G.hooks.ace();
   let msg = sassFor(res, ball, h) + settleBet(res);
   const gain = G.hooks.xp ? G.hooks.xp(T.cat, Math.round(8 + 28 * q)) : null;
-  if (gain) msg += `<br><small>${SKILL_NAME[T.cat]} is now level ${gain}. Look at you.</small>`;
+  if (gain) msg += `<br><small>${SKILL_NAME[T.cat]} is now level ${gain}. Look at you. Don’t get cocky.</small>`;
   toast(msg, gain ? 3600 : 2600);
   heckle(res);
   G.turn = null; updateHud();
@@ -313,7 +336,7 @@ async function wolfCall(run) {
     choice = +(await modal(`<p class="kicker">You’re the Wolf</p><h3>Pick your pack</h3><p>You are ${LIE_NAME[R.balls[0].lie] || 'in the rough'}, ${Math.round(dist(R.balls[0].pos, h.pin))} yd out. Win with a partner for 2 points each, or go alone for 4.</p>${rows}<button class="btn pink" data-val="-1">Go lone wolf</button>`));
   } else {
     choice = npcWolfChoice(wolf, w.idx, R.players, R.balls, h);
-    toast(choice < 0 ? `${esc(wolf.short)} is going lone wolf. Bold.` : `${esc(wolf.short)} is the Wolf and picks ${choice === 0 ? 'you. Don’t let it go to your head' : esc(n(choice))}.`, 3000);
+    toast(choice < 0 ? `${esc(wolf.short)} is going lone wolf. Bold. Stupid, but bold.` : `${esc(wolf.short)} is the Wolf and picks ${choice === 0 ? 'you. Don’t let it go to your head, you lucky sod' : esc(n(choice))}.`, 3000);
     await sleep(G.skip ? 0 : 1500);
   }
   if (G.run !== run) throw ABORT;
@@ -368,7 +391,7 @@ async function playHole(run) {
   live(); R.hi++;
 }
 async function playRound(R) {
-  const run = ++G.run; G.R = R; G.xp = {}; chirpQ.length = 0; G.gag = null; G.lastGag = null; G.gagCool = 0; G.gagBag = {}; G.chase = null; G.talking = null; G.talkWin = null; G.bet = null; G.hazCool = 2; G.garyNote = '';
+  const run = ++G.run; G.R = R; G.xp = {}; chirpQ.length = 0; toastQ.length = 0; G.gag = null; G.lastGag = null; G.gagCool = 0; G.gagBag = {}; G.chase = null; G.talking = null; G.talkWin = null; G.bet = null; G.hazCool = 2; G.garyNote = '';
   resizeCanvas(); startLoop();
   try { while (!R.over) await playHole(run); } catch (e) { if (e !== ABORT) throw e; return; }
   stopLoop(); if (G.onEnd) G.onEnd(R, run);

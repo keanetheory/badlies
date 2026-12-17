@@ -20,7 +20,7 @@ const Store = {
 function loadLocal() {
   try { const s = JSON.parse(localStorage.getItem('badlies.save') || 'null'); if (s && s.v === 1) save = Object.assign(save, s); } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem('badlies.courses') || '[]'); if (Array.isArray(c)) courses = c; } catch (e) {}
-  SFX.on = save.sound !== false;
+  SFX.on = save.sound !== false; LANG = save.lang === 'mild' ? 'mild' : 'rude';
 }
 const fxMode = () => save.fx || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'less' : 'full');
 function saveLocal() { save.t = Date.now(); try { localStorage.setItem('badlies.save', JSON.stringify(save)); } catch (e) {} }
@@ -101,7 +101,7 @@ const PAGES = {
 };
 function renderPage(keepScroll) {
   const p = nav[nav.length - 1], st = $('s-page').scrollTop; if (!p) return;
-  $('page-title').textContent = PAGES[p][0]; $('page').innerHTML = PAGES[p][1]();
+  $('page-title').textContent = PAGES[p][0]; $('page').innerHTML = tidy(PAGES[p][1]());
   if (PAGES[p][2]) PAGES[p][2]();
   if (keepScroll) $('s-page').scrollTop = st;
 }
@@ -158,6 +158,8 @@ function pageSettings() {
   <h3 class="sec">Silly animations</h3><div class="rowwrap">${[['full', 'Every one'], ['less', 'Now and then'], ['off', 'None']].map(([id, l]) => opt('set-fx', id, l, fx === id)).join('')}</div>
   <p class="note">Water, bunkers, missed greens, putts that die or run away, monster drives and long putts all get a gag. Tap the screen to skip one. Browsers set to reduce motion start on “Now and then”.</p>
   ${chaosHtml()}
+  <h3 class="sec">Language</h3><div class="rowwrap">${opt('set-lang', 'rude', 'Rude', save.lang !== 'mild')}${opt('set-lang', 'mild', 'Mild', save.lang === 'mild')}</div>
+  <p class="note">Rude is how the game was written: pub-grade swearing and sharper insults. Mild swaps the swearing for gentler words and leaves the insults alone. Changes the whole game straight away.</p>
   <h3 class="sec">Sound</h3><div class="rowwrap">${opt('set-sound', 'on', 'On', save.sound !== false)}${opt('set-sound', 'off', 'Off', save.sound === false)}</div>`;
 }
 let shopMsg = '';
@@ -190,7 +192,7 @@ function pageClub() {
 function pageResult() {
   const L = lastRound; if (!L) return '';
   const { R, st, gains, ups, cash } = L;
-  const head = st.tied ? 'A tie. Deeply unsatisfying.' : st.won ? 'You won. Insufferable.' : pick(['You lost. Shocking nobody.', 'Beaten. Again.', 'Well, you turned up.']);
+  const head = st.tied ? 'A tie. Deeply fucking unsatisfying.' : st.won ? 'You won. Insufferable prick.' : pick(['You lost. Shocking nobody.', 'Beaten. Again. Shite.', 'Well, you turned up. Shame about the rest.', 'You got spanked.']);
   const place = `You finished ${['', '1st', '2nd', '3rd'][st.rank] || st.rank + 'th'} of ${st.rows.length}`;
   const line = st.match ? st.text + '.' : st.low ? `${place} on ${R.pts[0]} strokes, ${toParWords(R.pts[0] - st.par)}.` : `${place} with ${R.pts[0]} point${R.pts[0] === 1 ? '' : 's'}.`;
   const table = st.match ? '' : `<table class="sc"><tr><th>Player</th><th>${st.low ? 'Strokes' : 'Points'}</th></tr>${st.rows.map(r => `<tr class="${r.human ? 'me' : ''}"><td>${r.human ? faceOf(R.players[0]) + 'You' : esc(r.name)}</td><td>${r.score}${st.low ? ` (${toParText(r.score - st.par)})` : ''}</td></tr>`).join('')}</table>`;
@@ -199,7 +201,7 @@ function pageResult() {
   <div class="quote"><p id="quote">${esc(L.quote.line)}</p><p class="note" id="quote-by">${esc(L.quote.by)}</p></div>
   ${table}<h3 class="sec">The card</h3>${scorecardHtml(R)}
   <h3 class="sec">The money</h3><p>${cash.stake ? (cash.share > 0 ? `You took ${money(cash.share)} from the ${money(cash.pot)} pot.` : `The ${money(cash.pot)} pot went elsewhere, and so did your ${money(cash.stake)}.`) : 'No money on this one.'} You have ${money(save.cash)}.</p>${cash.subs ? `<p class="note">${esc(cash.subs)}</p>` : ''}
-  <h3 class="sec">What you learned</h3><ul style="margin:0;padding-left:20px">${xp || '<li>Nothing. Somehow.</li>'}${st.won && !st.tied ? '<li>Winner’s bonus: +25 XP in everything.</li>' : ''}</ul>
+  <h3 class="sec">What you learned</h3><ul style="margin:0;padding-left:20px">${xp || '<li>Nothing. Not one thing. Well done.</li>'}${st.won && !st.tied ? '<li>Winner’s bonus: +25 XP in everything.</li>' : ''}</ul>
   <div class="rowwrap"><button class="btn pink big" data-act="again">Go again</button><button class="btn" data-act="home">Clubhouse</button></div>`;
 }
 
@@ -345,6 +347,7 @@ const ACTS = {
   'q-n'(d) { Q.n = +d.id; renderPage(true); },
   'q-tee': quickTee,
   'set-fx'(d) { save.fx = d.id; persist(); renderPage(true); },
+  'set-lang'(d) { save.lang = d.id === 'mild' ? 'mild' : 'rude'; LANG = save.lang; persist(); renderPage(true); },
   'set-chaos'(d) { save.chaos = d.id; persist(); renderPage(true); },
   'set-sound'(d) { save.sound = d.id === 'on'; SFX.on = save.sound; persist(); SFX.play('ding'); renderPage(true); },
   stake(d) { save.stake = +d.id; saveLocal(); renderPage(true); },
@@ -386,7 +389,7 @@ function boot() {
   AI.init();
   Store.init().then(() => Store.pull()).then(remote => {
     if (!remote) return;
-    if (remote.career && remote.career.v === 1 && (remote.career.t || 0) > (save.t || 0) && $('s-play').classList.contains('hidden')) { save = Object.assign(save, remote.career); SFX.on = save.sound !== false; saveLocal(); dailyBonus(); }
+    if (remote.career && remote.career.v === 1 && (remote.career.t || 0) > (save.t || 0) && $('s-play').classList.contains('hidden')) { save = Object.assign(save, remote.career); SFX.on = save.sound !== false; LANG = save.lang === 'mild' ? 'mild' : 'rude'; saveLocal(); dailyBonus(); }
     for (const c of remote.courses) if (c && c.id && Array.isArray(c.holes) && !courses.some(x => x.id === c.id)) courses.push(c);
     saveCourses(); titleFoot(); if (nav.length && !$('s-page').classList.contains('hidden')) { forgeRead(); renderPage(true); }
   });

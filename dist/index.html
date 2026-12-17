@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bad Lies</title>
+<meta name="description" content="A chaotic golf game for the browser, with rivals who cheat, sulk and heckle. Strong language (there is a Mild setting).">
+<meta name="theme-color" content="#12301f">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bad Lies">
+<meta property="og:description" content="A chaotic golf game for the browser, with rivals who cheat, sulk and heckle. Strong language (there is a Mild setting).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312301f'/%3E%3Cpath d='M11 5v22' stroke='%23f4f1e4' stroke-width='2.5'/%3E%3Cpath d='M12 5l13 5-13 5z' fill='%23ff5d8f'/%3E%3Ccircle cx='21' cy='24' r='4' fill='%23ffd23f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Shrikhand&display=swap" rel="stylesheet">
 <style>
@@ -135,10 +141,13 @@ pre.code { background: #0c2416; color: #d7f0d0; padding: 12px; border-radius: 12
 #meter .m-needle { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 6px #000; left: 8%; }
 #meter span { position: absolute; top: 3px; font-size: .68rem; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
 #meter .m-l { left: 13%; } #meter .m-r { right: 14%; }
-#toast { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); width: max-content; max-width: min(92%, 440px); background: var(--yellow); color: #2a2200; font-weight: 800; padding: 8px 14px; border-radius: 12px; border: 2.5px solid #1a1400; box-shadow: 0 4px 0 #1a1400; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 3; }
-#toast.show { opacity: 1; }
-#chirp { position: absolute; left: 10px; top: 158px; max-width: min(78%, 360px); background: #F6FBF1; color: #12281A; padding: 8px 12px 9px; border-radius: 4px 16px 16px 16px; border: 2.5px solid #07160e; font-size: .92rem; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; z-index: 3; }
-#chirp.show { opacity: 1; transform: none; }
+/* The top lane: toasts (what happened) over rival chatter (who said what). Separate rows, so they can never overlap. */
+#lanes { position: absolute; left: 0; right: 0; top: 108px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 10px; pointer-events: none; z-index: 3; }
+#toast { max-width: min(100%, 440px); background: var(--yellow); color: #2a2200; font-weight: 800; padding: 8px 14px; border-radius: 12px; border: 2.5px solid #1a1400; box-shadow: 0 4px 0 #1a1400; text-align: center; }
+#chirp { align-self: flex-start; max-width: min(86%, 380px); background: #F6FBF1; color: #12281A; padding: 8px 12px 9px; border-radius: 4px 16px 16px 16px; border: 2.5px solid #07160e; font-size: .92rem; }
+#toast:not(.show), #chirp:not(.show) { display: none; }
+@media (prefers-reduced-motion: no-preference) { #toast.show, #chirp.show { animation: lanein .18s ease-out both; } }
+@keyframes lanein { from { opacity: 0; transform: translateY(-6px); } }
 #chirp b { display: flex; align-items: center; gap: 6px; font-size: .8rem; }
 #chirp .face.big { width: 30px; height: 30px; }
 #chirp .dot { width: 12px; height: 12px; border-width: 1.5px; }
@@ -190,8 +199,10 @@ pre.code { background: #0c2416; color: #d7f0d0; padding: 12px; border-radius: 12
       </div>
       <div class="hrow two"><span id="h-fmt"></span><span id="h-status"></span></div>
     </div>
-    <div id="toast" role="status" aria-live="polite"></div>
-    <div id="chirp" aria-live="polite"></div>
+    <div id="lanes">
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="chirp" aria-live="polite"></div>
+    </div>
     <div class="hud bottom">
       <div id="shotinfo"></div>
       <div id="meter" class="idle" aria-hidden="true">
@@ -306,6 +317,26 @@ function makeNoise(seed) {
   }
   return (x, y, oct = 3) => { let s = 0, amp = 1, f = 1, tot = 0; for (let o = 0; o < oct; o++) { s += n(x * f, y * f) * amp; tot += amp; amp *= .5; f *= 2; } return s / tot; };
 }
+
+// ---------- language ----------
+// The game swears a lot. Mild swaps the swearing for gentler words (the insults stay) at the moment text goes on screen, so every line is
+// written once. Rules run in order, so the specific phrases go first. Case is kept: "Fuck off" becomes "Clear off", "FUCK OFF" "CLEAR OFF".
+let LANG = 'rude';
+const MILD_RULES = [
+  ['fuck-all use', 'no use'], ['fuck[- ]all', 'nothing'], ['fuck-loads', 'loads'], ['fuck you all', 'get lost, all of you'], ['fuck you', 'get lost'], ['fuck off', 'clear off'], ['fuck irons', 'forget irons'],
+  ['fuck it up', 'mess it up'], ['thank fuck', 'thank goodness'], ['fucked', 'ruined'], ['fucking', 'flipping'], ['fuck', 'flip'],
+  ['tough shit', 'tough luck'], ['little shit', 'little horror'], ['shitshow', 'mess'], ['dogshit', 'rubbish'], ['shitting it', 'scared stiff'], ['shite', 'rubbish'], ['shat', 'pooed'], ['shit', 'rubbish'],
+  ['arsehole', 'rotter'], ['arsed', 'bothered'], ['arse', 'bum'], ['bastards', 'rotters'], ['bastard', 'rotter'], ['bollocks', 'rubbish'], ['bugger', 'blast'],
+  ['pissing down', 'tipping it down'], ['pissed off', 'cross'], ['piss off', 'clear off'], ['piss', 'pop'],
+  ['witch’s tit', 'witch’s nose'], ['and the doggers', 'and the owls'], ['dame fanny adams', 'Dame Nothing at All'], ['cock it up', 'bungle it'],
+  ['wankers', 'numpties'], ['wanker', 'numpty'], ['wazzock', 'numpty'], ['bellend', 'numpty'], ['tosser', 'numpty'], ['twat', 'numpty'], ['cockwomble', 'numpty'], ['dickhead', 'numpty'], ['knobhead', 'numpty'], ['knob', 'numpty'], ['cock', 'numpty'],
+  ['knackers', 'shins'], ['prick', 'plum'], ['bitch', 'rascal'], ['tit', 'wally'],
+].map(([a, b]) => [new RegExp(`\\b${a}\\b`, 'gi'), b]);
+function mildify(s) {
+  for (const [re, to] of MILD_RULES) s = s.replace(re, m => m.length > 1 && m === m.toUpperCase() ? to.toUpperCase() : m[0] === m[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to);
+  return s;
+}
+const tidy = s => LANG === 'mild' && s ? mildify(String(s)) : s;
 
 // ---------- 02-course: hole model, generator, built-in courses ----------
 // A hole lives in yards. x runs right, y runs down; the tee sits near the bottom, the green near the top.
@@ -825,12 +856,28 @@ function confetti(c, x, y, p, u, n = 26) {
   c.globalAlpha = 1;
 }
 function wrapText(c, text, maxW) { const words = text.split(' '), lines = []; let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; } lines.push(line); return lines; }
+// Everything drawn over the stage in a frame claims a rectangle (centre x, y; size w, h). A later bubble or caption that would land on one is
+// nudged up or down to the nearest free spot, and remembered by its text so it doesn't jump about from frame to frame. Returns the nudge.
+function claim(key, x, y, w, h) {
+  const S = G.slots; if (!S) return 0;
+  const M = G.slotMemo || (G.slotMemo = {}), top = STAGE_TOP + 2, bot = stageBottom() + 40, step = h + 8;
+  const hit = dy => S.some(r => Math.abs(x - r.x) < (w + r.w) / 2 + 4 && Math.abs(y + dy - r.y) < (h + r.h) / 2 + 4);
+  const inside = dy => y + dy - h / 2 >= top && y + dy + h / 2 <= bot;
+  let dy = M[key];
+  if (dy === undefined || hit(dy)) {
+    dy = null;
+    for (const n of [0, -1, 1, -2, 2, -3, 3, -4, 4]) { if (!hit(n * step) && inside(n * step)) { dy = n * step; break; } }
+    if (dy === null) dy = inside(0) ? 0 : (y - h / 2 < top ? top - (y - h / 2) : bot - (y + h / 2));
+    M[key] = dy;
+  }
+  S.push({ x, y: y + dy, w, h }); return dy;
+}
 // Speech bubble with its tail pointing at (tx, ty). (x, y) is the bubble's bottom centre.
 function bubble(c, x, y, text, p, u, tx, ty, w = 150) {
-  if (p <= 0) return; const s = backOut(clamp(p, 0, 1));
+  if (p <= 0) return; text = tidy(text); const s = backOut(clamp(p, 0, 1));
   c.save(); c.font = `700 ${13 * u}px "Bricolage Grotesque", system-ui, sans-serif`;
   const lines = wrapText(c, text, w * u), lh = 15 * u, bw = Math.max(...lines.map(l => c.measureText(l).width)) + 18 * u, bh = lines.length * lh + 12 * u;
-  x = clamp(x, bw / 2 + 6, (G.cw || 360) - bw / 2 - 6); c.translate(x, y); c.scale(s, s);
+  x = clamp(x, bw / 2 + 6, (G.cw || 360) - bw / 2 - 6); y += claim('b:' + text, x, y - bh / 2 - 4 * u, bw, bh + 8 * u); c.translate(x, y); c.scale(s, s);
   const bx = -bw / 2, by = -bh, tipx = clamp((tx == null ? x : tx) - x, -bw / 2 + 8, bw / 2 - 8), tipy = (ty == null ? y + 12 * u : ty) - y;
   c.beginPath(); c.roundRect(bx, by, bw, bh, 10 * u); c.moveTo(tipx - 6 * u, 0); c.lineTo(tipx, Math.max(8 * u, tipy)); c.lineTo(tipx + 6 * u, 0);
   c.fillStyle = '#F6FBF1'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke();
@@ -840,10 +887,11 @@ function bubble(c, x, y, text, p, u, tx, ty, w = 150) {
 }
 // Big comic caption that pops in and wobbles.
 function caption(c, text, x, y, p, u, col = '#FFD23F', size = 32) {
-  if (p <= 0) return; const s = backOut(clamp(p * 1.6, 0, 1)), a = p > .86 ? 1 - (p - .86) / .14 : 1;
+  if (p <= 0) return; text = tidy(text); const s = backOut(clamp(p * 1.6, 0, 1)), a = p > .86 ? 1 - (p - .86) / .14 : 1;
   c.save(); c.globalAlpha = Math.max(0, a); c.font = `${size * u}px Shrikhand, "Cooper Black", Georgia, serif`;
   const tw = c.measureText(text).width, cwid = G.cw || 360; if (tw > cwid - 24) c.font = `${size * u * (cwid - 24) / tw}px Shrikhand, "Cooper Black", Georgia, serif`;
   x = clamp(x, tw / 2 * Math.min(1, (cwid - 24) / tw) + 12, cwid - tw / 2 * Math.min(1, (cwid - 24) / tw) - 12);
+  y += claim('c:' + text, x, y, Math.min(tw, cwid - 24) + 10, size * u * 1.2 + 8);
   c.translate(x, y); c.rotate(-.07 + Math.sin(p * 14) * .012); c.scale(s, s); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   c.lineWidth = 8 * u; c.strokeStyle = INK; c.strokeText(text, 0, 0); c.fillStyle = col; c.fillText(text, 0, 0);
   c.restore();
@@ -1108,21 +1156,21 @@ const levels = sk => Object.fromEntries(SKILLS.map(k => [k, sk[k].lvl]));
 // gender (m or f) only changes how a character is drawn in the gags. Leave it off for a neutral look.
 const NPCS = [
   { id: 'chad', gender: 'm', name: 'Chad Bunkerman', short: 'Chad', color: '#ff7a45', bio: 'Crypto evangelist with a monster drive and a 40-putt habit. Calls everyone champ.', voice: 'loud, overconfident, finance-bro slang, never admits fault', skills: { drive: 8, approach: 5, chip: 3, sand: 4, putt: 3 }, aggr: .9, tilt: .8, savvy: .4,
-    lines: { needle: ['Tough break, champ. Want me to invoice you for that lesson?', 'That shot just got delisted.', 'I\u2019ve seen better swings on a playground.'], grudge: ['Okay champ, don\u2019t get used to it.', 'Beginner\u2019s luck is still luck, I guess.', 'Fine. That was adequate.'], brag: ['Absolute rocket. Somebody call air traffic control.', 'That\u2019s what peak performance looks like, people.', 'I\u2019d say sorry, but I\u2019m not.'], sulk: ['The wind moved. Everyone saw the wind move.', 'These greens are clearly broken.', 'My caddie app gave me the wrong number.'] } },
+    lines: {} },
   { id: 'peggy', gender: 'f', name: 'Dame Peggy Thwaite', short: 'Peggy', color: '#b48cf2', bio: 'Club champion nine times, most recently last week. Hits it 150 yards, dead straight, forever.', voice: 'genteel, withering, backhanded compliments', skills: { drive: 3, approach: 6, chip: 8, sand: 6, putt: 9 }, aggr: .2, tilt: .15, savvy: .9,
-    lines: { needle: ['Oh dear. Never mind, it\u2019s a lovely day for a walk.', 'Bold choice, aiming there.', 'I had a swing like that once. Then I took a lesson.'], grudge: ['Well done, dear. Even a stopped clock, and so on.', 'Goodness. Do that again and I shall have to start trying.', 'Lovely. Who taught you that, and why did they stop?'], brag: ['Fairways and greens, dear. It isn\u2019t complicated.', 'Straight down the middle. How dull for you.', 'One does one\u2019s best.'], sulk: ['I blame the new groundskeeper.', 'That hasn\u2019t happened since 1987.', 'Hmph. Write that down as a practice shot.'] } },
+    lines: {} },
   { id: 'gary', gender: 'm', name: 'Gary \u201cGimme\u201d Lunt', short: 'Gary', color: '#ffd23f', bio: 'Has never holed a putt under four feet because he has never attempted one. Keeps his own scorecard. In pencil.', voice: 'shifty, cheerful, always negotiating the rules', skills: { drive: 5, approach: 5, chip: 5, sand: 5, putt: 5 }, aggr: .5, tilt: .4, savvy: .6,
-    lines: { needle: ['That\u2019s gone, but I\u2019d have given you it.', 'Unlucky. Call it a practice one? I always do.', 'I\u2019ll put you down for a five. Ish.'], grudge: ['Nice. Suspiciously nice. Checking your ball.', 'Good shot. I wasn\u2019t looking, but good shot.', 'Alright, no need to show off.'], brag: ['And that\u2019s a gimme from there, obviously.', 'Textbook. Don\u2019t check which textbook.', 'Count it. Quickly, before anyone looks.'], sulk: ['Didn\u2019t count. Someone coughed.', 'I\u2019m taking a mulligan. Club rules. My club.', 'That was my provisional, actually.'] } },
+    lines: {} },
   { id: 'margot', gender: 'f', name: 'Margot Steele', short: 'Margot', color: '#7fc8f8', bio: 'Ex-tour pro. Lost her card, kept the contempt. Hits irons like she is signing a warrant.', voice: 'ice-cold, clipped, clinical', skills: { drive: 7, approach: 9, chip: 6, sand: 7, putt: 6 }, aggr: .6, tilt: .3, savvy: .95,
-    lines: { needle: ['Interesting. Wrong, but interesting.', 'I\u2019ve seen that shot before. On a blooper reel.', 'You\u2019ll find it. Eventually.'], grudge: ['Acceptable.', 'Hm. So you can play. Noted.', 'Do it under pressure and I\u2019ll be impressed.'], brag: ['As intended.', 'That\u2019s called a golf shot. Take notes.', 'Pin high. Obviously.'], sulk: ['The yardage book is wrong.', 'Unacceptable. From me, I mean. From you it would be normal.', 'We do not speak of that one.'] } },
+    lines: {} },
   { id: 'tom', gender: 'm', name: 'Old Tom Morose', short: 'Old Tom', color: '#9fb39a', bio: 'Greenkeeper here for forty years. Knows every blade of grass and resents most of them. Best bunker player alive, by necessity.', voice: 'gloomy, fatalistic, bone dry', skills: { drive: 5, approach: 6, chip: 7, sand: 9, putt: 6 }, aggr: .35, tilt: .2, savvy: 1,
-    lines: { needle: ['Aye, I knew that was coming. We all did.', 'The pond thanks you for your donation.', 'It only gets worse from here, you know.'], grudge: ['Good shot. It won\u2019t last.', 'Enjoy it. Joy is fleeting.', 'Well. Even the rain stops sometimes.'], brag: ['Out of trouble again. Story of my life.', 'Not bad for a man with no hope.', 'I\u2019d smile, but I\u2019ve forgotten how.'], sulk: ['Typical.', 'I mowed that myself. Betrayed by my own work.', 'This is what I get for hoping.'] } },
+    lines: {} },
   { id: 'bunny', gender: 'f', name: 'Bunny Valentina', short: 'Bunny', color: '#ff4f8b', bio: 'Golf influencer with 2.1 million followers. Films every shot twice. Streaky as a cheap window, but the putter runs hot.', voice: 'bubbly, performative, narrates to her followers', skills: { drive: 6, approach: 4, chip: 5, sand: 3, putt: 8 }, aggr: .7, tilt: .6, savvy: .3,
-    lines: { needle: ['Ooh, can I post that? My followers love a fail.', 'Don\u2019t worry, I\u2019ll put a nice filter on it.', 'Guys, we do not swing like that. Like and subscribe.'], grudge: ['Okay, that one\u2019s going in the reel.', 'Wait, do that again, I wasn\u2019t recording.', 'Obsessed. Slightly annoyed, but obsessed.'], brag: ['And that\u2019s the thumbnail, guys.', 'Sponsors, you know where to find me.', 'Putter\u2019s hot. Somebody check the smoke alarm.'], sulk: ['We\u2019re cutting that from the vlog.', 'The lighting threw me off.', 'That one\u2019s for the bloopers. Members only.'] } },
+    lines: {} },
   { id: 'rev', gender: 'm', name: 'Reverend Niblick', short: 'The Rev', color: '#e8e2d0', bio: 'Vicar of St Andrew-in-the-Rough. Steady as a pew. Forgives everything except slow play.', voice: 'sanctimonious, gentle, swears only in biblical euphemism', skills: { drive: 4, approach: 7, chip: 7, sand: 5, putt: 7 }, aggr: .3, tilt: .25, savvy: .8,
-    lines: { needle: ['The Lord giveth, and the pond taketh away.', 'I shall pray for your swing. It will need more than one.', 'Forgiveness is divine. That shot was not.'], grudge: ['A miracle. I know one when I see one.', 'Bless you. That can only be divine intervention.', 'Well struck. Pride comes before a fall, mind.'], brag: ['Straight and narrow, as it is written.', 'Somebody up there likes me.', 'Blessed are the fairway finders.'], sulk: ['Oh, sugar and sandals.', 'Forgive me, Father, for I have shanked.', 'Well, that was a test of faith.'] } },
+    lines: {} },
   { id: 'kev', gender: 'm', name: 'DJ Sandtrap', short: 'Kev', color: '#3fe0c5', bio: 'Real name Kev. Brings a speaker, a cooler and no plan. Gets up and down from everywhere. Vibes first, score second.', voice: 'laid-back, chaotic, party energy', skills: { drive: 7, approach: 5, chip: 4, sand: 8, putt: 4 }, aggr: .8, tilt: .1, savvy: .5,
-    lines: { needle: ['Big swing, no ding. Shake it off.', 'That one\u2019s still dropping, mate. Like my new single.', 'Rough\u2019s a vibe. You\u2019ll love it in there.'], grudge: ['Oi oi! That\u2019s a banger.', 'Proper shot. Play that one back.', 'Alright, who let you get good?'], brag: ['Beach to green, baby. Greatest hits.', 'Drop the beat, then drop the putt.', 'Vibes are immaculate.'], sulk: ['Wrong tempo. My fault. Mostly.', 'Needs more bass.', 'We don\u2019t talk about that. Next track.'] } },
+    lines: {} },
 ];
 
 const GOLFERS = [
@@ -1136,27 +1184,27 @@ const GOLFERS = [
 
 // The house commentator. Speaks only about the human, and never kindly.
 const SASS = {
-  fairway: ['Fairway. Don\u2019t let it go to your head.', 'Short grass. Who are you and what have you done with you?', 'Down the middle. Suspicious.', 'Fairway. Frame it.'],
-  rough: ['Rough. It\u2019s called that for a reason.', 'In the cabbage. Bring a strimmer.', 'The long stuff. Again.', 'Rough. Technically still golf.'],
-  sand: ['Beach day.', 'Bunker. Should have packed a bucket and spade.', 'Sand. It was right there and you still walked into it.', 'In the trap. The trap is delighted.'],
-  water: ['Splash. That ball had a family.', 'Wet. Add one stroke, subtract some dignity.', 'The fish thank you for your contribution.', 'Water. Brave of you to bring your good balls.'],
-  ob: ['Out of bounds. Somewhere, a car alarm.', 'That\u2019s gone. Reload, and maybe aim this time.', 'OB. The neighbours send their regards.'],
-  trees: ['Timber. You\u2019re in jail.', 'Trees are ninety percent air. You found the other ten.', 'In the woods. Say hi to the squirrels.'],
-  close: ['Stiff. Who\u2019s been practising?', 'That\u2019s a tap-in. Even for you.', 'Dart. Take a bow, quietly.'],
-  green: ['On the dance floor. Can\u2019t hear the music yet, though.', 'Green. Two putts from here, three if we\u2019re honest.', 'Putting surface. Low bar, cleared.'],
-  holed: ['Drained it.', 'Bottom of the cup. Act like you\u2019ve been there.', 'In. The crowd, such as it is, goes mild.'],
-  bomb: ['From downtown. Absolutely filthy.', 'That\u2019s obscene. Do it again.', 'Holed from another postcode.'],
-  chipin: ['Chip-in! Pure luck. Glorious, glorious luck.', 'Holed it from off the green. Nobody will believe you.'],
-  short: ['Never up, never in.', 'Short. The hole is further away than that. It always is.', 'Does your putter work?'],
-  long: ['Whoa. Brakes exist.', 'That one had places to be.', 'Past the hole and still rolling, emotionally.'],
-  wide: ['Read that like a foreign menu.', 'Break? What break?', 'Close. Horseshoes close.'],
-  tapin: ['Tap-in. Even you can\u2019t miss that.', 'Knocked in. Gary would have given you it anyway.'],
-  duff: ['Chunked it. The planet moved further than the ball.', 'Fat. Replace your divot. And your swing.', 'That went nowhere, with conviction.'],
-  pickup: ['That\u2019s the limit. Pick it up, we\u2019ve all seen enough.'],
-  ace: ['Hole in one! Drinks are on you. That\u2019s the rule.'],
+  fairway: ['Fairway. Don’t let it go to your head. It’s the only thing that’s gone right.', 'Short grass. Who are you and what have you done with you?', 'Down the middle. Suspicious. Check for cheating.', 'Fairway. Frame it. Then never speak of it again.', 'Fairway. Somebody’s been practising. Or sacrificing goats.'],
+  rough: ['Rough. It’s called that for a reason, dickhead.', 'In the cabbage. Bring a strimmer and a priest.', 'The long stuff. Again. Are you doing this on purpose?', 'Rough. Technically still golf. Technically.', 'Straight into the rough, like a drunk into a kebab shop.'],
+  sand: ['Beach day. Where’s the cocktail?', 'Bunker. Should have packed a bucket and spade. Or a brain.', 'Sand. It was right there and you still walked into it, you tit.', 'In the trap. The trap is delighted. It’s been lonely.', 'You’ve found the sand. Congratulations. Now get out of it, cockwomble.'],
+  water: ['Splash. That ball had a family. You murderer.', 'Wet. Add one stroke, subtract some dignity.', 'The fish thank you for the free ball. Greedy bastards.', 'Water. You brought your good balls and fed them to a pond.', 'Glug. There goes another tenner’s worth of Titleist.'],
+  ob: ['Out of bounds. Somewhere, a car alarm.', 'That’s gone. Reload, and maybe aim this time, you drooling idiot.', 'OB. The neighbours send their regards. And a solicitor’s letter.', 'Out of bounds. Even the ball wanted to leave you.'],
+  trees: ['Timber. You’re in jail, you dozy sod.', 'Trees are ninety percent air. You found the other ten.', 'In the woods. Say hi to the squirrels. And the doggers.'],
+  close: ['Stiff. Who’s been practising? Who’s been doping?', 'That’s a tap-in. Even for you.', 'Dart. Take a bow, quietly. You’ll jinx it.', 'Stiff. Try not to cock it up from here.'],
+  green: ['On the dance floor. Can’t hear the music yet, though.', 'Green. Two putts from here, three if we’re honest.', 'Putting surface. Low bar, cleared. Barely.', 'On the green. Now do something with it, you pillock.'],
+  holed: ['Drained it. Smug bastard.', 'Bottom of the cup. Act like you’ve been there. You haven’t.', 'In. The crowd, such as it is, goes mild.', 'Holed. Don’t look so shocked, it ruins the effect.'],
+  bomb: ['From downtown. Absolutely filthy.', 'That’s obscene. Do it again. You can’t.', 'Holed from another postcode. Ridiculous. Fluke.', 'That’s not a putt, it’s a miracle. Lucky bastard.'],
+  chipin: ['Chip-in! Pure luck. Glorious, glorious, undeserved luck.', 'Holed it from off the green. Nobody will believe you. Nobody should.', 'Chip-in. You jammy, jammy sod.'],
+  short: ['Never up, never in. Never even close.', 'Short. The hole is further away than that. It always is.', 'Does your putter work, or is it decoration?', 'Short. Hit it like you mean it, you feeble sod.'],
+  long: ['Whoa. Brakes exist. You may have heard of them.', 'That one had places to be. Not the hole.', 'Past the hole and still rolling, emotionally.', 'Way too hard. Subtlety was never your thing.'],
+  wide: ['Read that like a foreign menu.', 'Break? What break? There was a break. You missed it.', 'Close. Horseshoes close. Fuck-all use.', 'Wide. Aim for the hole next time. The round thing.'],
+  tapin: ['Tap-in. Even you can’t miss that.', 'Knocked in. Gary would have given you it anyway.', 'Tap-in. Don’t get cocky, you absolute melt.'],
+  duff: ['Chunked it. The planet moved further than the ball.', 'Fat. Replace your divot. And your swing. And yourself.', 'That went nowhere, with conviction.', 'You hit the earth. The ball’s fine. It wasn’t involved.', 'Duffed. Lovely. Another one for the highlight reel of shame.'],
+  pickup: ['That’s the limit. Pick it up. We’ve all seen enough. Too much, frankly.'],
+  ace: ['Hole in one! Drinks are on you. That’s the rule. Cheap bastard.'],
 };
 const SCORE_NAME = d => d <= -3 ? 'Albatross' : d === -2 ? 'Eagle' : d === -1 ? 'Birdie' : d === 0 ? 'Par' : d === 1 ? 'Bogey' : d === 2 ? 'Double bogey' : d === 3 ? 'Triple bogey' : 'A big number';
-const SCORE_SASS = d => d <= -2 ? 'Eagle. Check the card, then check it again.' : d === -1 ? 'Birdie. Buy yourself something nice.' : d === 0 ? 'Par. Boring. Lovely, boring par.' : d === 1 ? 'Bogey. The people\u2019s score.' : d === 2 ? 'Double. We don\u2019t need to talk about it.' : 'A number so big it needs planning permission.';
+const SCORE_SASS = d => d <= -2 ? 'Eagle. Fucking hell. Check the card, then check it again.' : d === -1 ? 'Birdie. Buy yourself something nice. Like a lesson.' : d === 0 ? 'Par. Boring. Lovely, boring par.' : d === 1 ? 'Bogey. The people’s score. The shit people’s score.' : d === 2 ? 'Double. We don’t need to talk about it. We’re going to, though.' : 'A number so big it needs planning permission and a priest.';
 
 // ---------- local policy ----------
 const TRIALS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, -.7], [.7, -.7], [-.7, .7], [0, 1.8], [0, -1.8]];
@@ -1209,81 +1257,81 @@ function npcWolfChoice(wolf, wolfIdx, players, balls, h) {
   return (mine + (wolf.aggr - .6) * 50 + lean > bq + 12) ? -1 : bi;
 }
 
-// ---------- more stock insults ----------
+// ---------- stock insults ----------
 // needle: the human hit a bad one. grudge: the human hit a good one. brag / sulk: their own good and bad shots.
 // tee: said on the tee. win / lose: parting shot after finishing ahead of, or behind, the human.
 const MORE_LINES = {
   chad: {
-    needle: ['That\u2019s a write-off, champ. Tax purposes only.', 'Your swing\u2019s in a bear market.', 'I\u2019d short that shot if I could.', 'You\u2019re diversifying into the trees, I see.', 'Bro. Just, bro.'],
-    grudge: ['Okay, okay. Somebody ate their protein.', 'I taught you that. Indirectly.', 'Decent. I\u2019d still fade you long term.', 'Lucky bounce. Markets correct, champ.'],
-    brag: ['Bang. That\u2019s generational wealth off the tee.', 'Scale that. You can\u2019t. I can.', 'Somebody clip that for my investors.', 'Nuked it. Nobody is surprised.'],
-    sulk: ['That was a strategic loss.', 'I\u2019m pivoting. That shot was a beta.', 'This club is defective. I\u2019m suing.', 'Not my fault. Supply chain issue.'],
-    tee: ['Stand back, champ. This one\u2019s going to the moon.', 'Let\u2019s make this interesting. Loser buys the round.', 'I\u2019m feeling bullish.', 'Watch and learn. Mostly watch.', 'Driver. Always driver.'],
-    win: ['Scoreboard, champ. Read it and weep into your spreadsheet.', 'Winners win. I don\u2019t make the rules, I just dominate them.', 'Good effort. I\u2019ll send you my course on mindset.'],
-    lose: ['Doesn\u2019t count. I was on a call.', 'I let you have that. Networking.', 'Small sample size, champ. Run it back.'],
+    needle: ['That’s not a golf shot, champ, that’s a scam.', 'Absolute dogshit. I’d short your swing if I could.', 'My nan had a better follow-through, and she’s been dead since 2011.', 'You’re diversifying into the trees. Bold. Brain-dead, but bold.', 'Tough break, champ. Want me to invoice you for the lesson?', 'A blind squirrel finds a nut. You can’t even find a fairway.', 'That shot just got delisted. Wanker.', 'Bro. Bro. That was criminally shit.'],
+    grudge: ['Okay, okay. Somebody’s been on the protein. Annoying.', 'Fluke, champ. Markets correct. So will you.', 'Don’t get cocky. That’s my job.', 'That was fucking decent. Don’t let it go to your head.', 'Lucky bounce. I’d call you a genius but I’m not a liar.', 'I’d be proud of you if I wasn’t so pissed off.'],
+    brag: ['Absolute rocket. Somebody call air traffic control.', 'Boom. Generational wealth, off the tee.', 'Hits like a hedge fund. Massive and slightly illegal.', 'Clip that for my investors. Then delete the bit with the bunker.', 'Nuked it. Nobody’s surprised, least of all me.', 'Scale that, champ. You can’t. I can.', 'I’d say sorry. I’m not.'],
+    sulk: ['That was a strategic loss. Shut up.', 'This club’s defective. I’m suing the arse off them.', 'Not my fault. Supply chain issue.', 'The wind moved. Everyone saw the wind move, you bellend.', 'Fuck this course. Fuck this club. Not you, champ. Maybe you.', 'That’s a pivot. Do not call it a shank.', 'Whoever raked that bunker should be fired out of a cannon.'],
+    tee: ['Stand back, champ. This one’s going to the moon.', 'Loser buys the round. Loser being you.', 'Feeling bullish. And a bit hungover.', 'Driver. Always driver. Fuck irons.', 'Watch and learn. Mostly watch. You’ll never learn.', 'Hundred quid says I out-drive you. I won’t collect. I’ll just remind you.'],
+    win: ['Scoreboard, champ. Read it and weep into your spreadsheet.', 'Winners win. I don’t make the rules, I just dominate you.', 'Good effort. I’ll send you my mindset course. Twelve quid, you poor bastard.', 'Thanks for the donation, champ. Pleasure being rich.'],
+    lose: ['Doesn’t count. I was on a call.', 'I let you win. Networking.', 'Small sample size, champ. Run it back or fuck off.', 'Rigged. I’m calling my lawyer. And my dad. Who’s also my lawyer.'],
   },
   peggy: {
-    needle: ['Never mind, dear. Some people take up bowls.', 'I believe that one is in a different parish.', 'How adventurous of you.', 'You do find the most interesting parts of the course.', 'Oh, were you aiming? I couldn\u2019t tell.'],
-    grudge: ['How nice. Was that on purpose?', 'Well, I never. And I usually have.', 'Splendid. Do try to look less surprised.', 'One good shot does not a golfer make, but still.'],
-    brag: ['I shan\u2019t apologise for competence.', 'That\u2019s how it was done in my day. And today, evidently.', 'Do keep up, dear.', 'Dead straight. I do find it restful.'],
-    sulk: ['Most irregular.', 'I shall be writing to the committee.', 'The ball is clearly faulty.', 'We shall say no more about it.'],
-    tee: ['Shall we? Some of us have bridge at four.', 'Do hit away, dear. I\u2019ll catch you up on the green.', 'Lovely hole, this. I\u2019ve birdied it since before you were born.', 'Mind the water, dear. It minds you.', 'No rush. Well. A little rush.'],
-    win: ['Thank you for the game, dear. Most restful.', 'Never mind. You hit it ever so far, in several directions.', 'Same time next week? I do enjoy an easy afternoon.'],
-    lose: ['Well played, dear. I shall be having words with my putter.', 'Enjoy it. I have a long memory and a tee time on Thursday.', 'How lovely for you. Truly. Lovely.'],
+    needle: ['Never mind, dear. Some people take up bowls.', 'I believe that ball is in a different parish, you useless cow.', 'How adventurous. And how very, very shit.', 'Bold, aiming there. Bold, and thick as mince.', 'Were you aiming, dear? I couldn’t tell. Neither could the ball.', 'I had a swing like that once. Then I had it put down.', 'You do find the most interesting parts of the course. Mostly the arse of it.'],
+    grudge: ['Well done, dear. Even a stopped clock, and so on.', 'Goodness. Do that again and I shall have to start trying. Bugger.', 'How nice. Was that on purpose, or did you simply trip?', 'Splendid. Do try to look less surprised. It’s unbecoming.', 'One good shot does not a golfer make. Still. Bravo.', 'Lovely. Who taught you that, and why did they stop?'],
+    brag: ['Fairways and greens, dear. It isn’t complicated. Unlike you.', 'Dead straight. I do find it restful. Watching you suffer is a bonus.', 'I shan’t apologise for competence. Or for you.', 'That’s how it was done in my day. And today, evidently.', 'One does one’s best. One’s best is better than your best, but still.', 'Do keep up, dear. Or fuck off to the clubhouse.'],
+    sulk: ['I blame the new groundskeeper. The little shit.', 'That hasn’t happened since 1987. I won’t discuss 1987.', 'Most irregular. Write that down as a practice shot.', 'The ball is clearly faulty. I shall write to the manufacturer, and then to their mothers.', 'Oh, bugger.', 'The wind’s fault entirely. The bastard.'],
+    tee: ['Shall we? Some of us have bridge at four.', 'Do hit away, dear. I’ll catch you up on the green.', 'Lovely hole, this. I birdied it before you were born.', 'Mind the water, dear. It minds you, mostly because it’s hungry.', 'No rush. Well. A little rush. I’m not getting any younger, and neither is your swing.'],
+    win: ['Thank you for the game, dear. Most restful. Do close the door on your way out.', 'Never mind. You hit it ever so far, in several directions, none of them right.', 'Same time next week? I do enjoy an easy afternoon.'],
+    lose: ['Well played, dear. I shall be having words with my putter. Mostly shouting.', 'Enjoy it. I have a long memory and a Thursday tee time.', 'How lovely for you. Do enjoy it. I’m told bitterness is bad for the digestion, so I shall have a gin.'],
   },
   gary: {
-    needle: ['I didn\u2019t see that. Neither did you. Agreed?', 'Drop one by my ball, I won\u2019t tell.', 'Rough luck. I\u2019ve got a foot wedge you can borrow.', 'That\u2019s a lost ball. Unless it isn\u2019t. Up to you.', 'We\u2019ll call it winter rules.'],
-    grudge: ['Hang on, what ball are you playing?', 'You\u2019ve been having lessons. That\u2019s basically cheating.', 'Good. Annoyingly good. Noted in pencil.', 'Lovely strike. Shame about the scorecard I\u2019m keeping.'],
-    brag: ['That\u2019s a four. Don\u2019t count, just trust me.', 'Inside the leather. Any leather.', 'All skill. No witnesses, but all skill.', 'Pick it up, that\u2019s good. I said so.'],
-    sulk: ['I wasn\u2019t ready. That was a rehearsal.', 'Improved my lie? I never. It improved itself.', 'Putting that down as a three.', 'Ground under repair, that. Definitely.'],
-    tee: ['Usual stakes? I\u2019ll keep score.', 'First tee mulligans are in the rules. Somewhere.', 'Gimmes inside six feet today, yeah?', 'I\u2019ll go off the forward tees. Bad knee.', 'Nobody\u2019s counting practice swings, are they?'],
-    win: ['By my card, I win. By any other card, don\u2019t look at any other card.', 'A fair result, fairly recorded, by me.', 'Unlucky. You owe me a tenner. We said a tenner.'],
-    lose: ['I make it a tie, actually. Let me recount.', 'There\u2019ll be a stewards\u2019 enquiry.', 'You win on the day. I win on appeal.'],
+    needle: ['I didn’t see that. Neither did you. Agreed?', 'Drop one by my ball and I won’t tell. Hand on heart. Other hand in your pocket.', 'Unlucky. Call it a practice one? I always do. Every one.', 'Winter rules, mate. Winter. In July.', 'I’ll put you down for a five. Ish. Possibly a nine.', 'Rough luck. I’ve got a foot wedge you can borrow. Or a fist.', 'That’s a lost ball. Unless it isn’t. Twenty quid says it isn’t.'],
+    grudge: ['Nice. Suspiciously nice. Checking your ball for magnets.', 'Good shot. I wasn’t looking. Good shot, though. Bastard.', 'Alright, no need to show off, you smug twat.', 'You’ve been having lessons. That’s basically cheating.', 'Lovely strike. Shame about the scorecard I’m keeping.'],
+    brag: ['That’s a gimme from there, obviously. And a four.', 'Textbook. Don’t check which textbook.', 'Count it. Quickly, before anyone looks.', 'All skill. No witnesses, but all skill.', 'Inside the leather. Inside any leather, frankly.'],
+    sulk: ['Didn’t count. Someone coughed. Probably you, you dirty bastard.', 'I’m taking a mulligan. Club rules. My club.', 'That was my provisional, actually.', 'Ground under repair, that. Obviously.', 'I wasn’t ready. That was a rehearsal. Fuck off.', 'Putting that down as a three. Don’t look at me like that.'],
+    tee: ['Usual stakes? I’ll keep score. In pencil. Obviously.', 'First tee mulligans are in the rules. Somewhere. Probably.', 'Gimmes inside six feet today, yeah? Six yards, if I’m feeling generous.', 'I’ll go off the forward tees. Bad knee. Slightly bad conscience.', 'Nobody’s counting practice swings, are they? Nobody ever does.'],
+    win: ['By my card, I win. By any other card, don’t look at any other card.', 'A fair result, fairly recorded, by me. Pay up, you muppet.', 'Unlucky. You owe me a tenner. We said a tenner.'],
+    lose: ['I make it a tie, actually. Let me recount. Forever.', 'There’ll be a stewards’ enquiry. And a bribe.', 'You win on the day. I win on appeal.', 'Rigged. Someone nobbled my pencil.'],
   },
   margot: {
-    needle: ['Amateur.', 'I see the problem. It\u2019s all of it.', 'That is not a shot. That is a cry for help.', 'Tempo. You have none.', 'Fascinating. Like watching a car alarm.'],
-    grudge: ['Fine. Once.', 'Statistically, that had to happen eventually.', 'Not terrible.', 'I\u2019ll allow it.'],
-    brag: ['Flag. Hunted.', 'Routine.', 'I could do that with a rental set.', 'That\u2019s the standard. Meet it.'],
-    sulk: ['Recalibrating.', 'That was the wind. I don\u2019t miss.', 'Delete that.', 'A rare data point. Ignore it.'],
-    tee: ['Try to keep up.', 'I\u2019ve played this hole in my sleep. I shot 3.', 'Hit it. Find it. Hit it again. Simple.', 'Quiet on the tee.', 'This won\u2019t take long.'],
-    win: ['As expected.', 'Thank you for the practice round.', 'You lost to the better player. There\u2019s no shame in it. Some, but not much.'],
-    lose: ['Enjoy it. It will not happen twice.', 'I\u2019ll be on the range until dark. You should worry.', 'Noted. Filed. Remembered.'],
+    needle: ['Amateur. And not even the good kind.', 'I see the problem. It’s all of it. Starting with your grip and ending with your character.', 'That is not a shot. That is a cry for help from someone with no friends.', 'Tempo. You have none. Brain, either.', 'Fascinating. Like watching a car crash, only slower and with less dignity.', 'I’ve seen that shot before. On a blooper reel. It was funnier then.', 'You’ll find it. Eventually. In the bin where it belongs.'],
+    grudge: ['Fine. Once. Don’t get used to it.', 'Statistically, that had to happen eventually. Even a monkey writes a sentence.', 'Not terrible. That’s the nicest thing I’ve said all year.', 'I’ll allow it. Don’t make me regret it.', 'Do it under pressure and I’ll be impressed. You won’t.'],
+    brag: ['Flag. Hunted. Next.', 'Routine. I could do that drunk, and often have.', 'I could do that with a rental set and a hangover.', 'That’s the standard. Meet it or piss off.', 'Pin high. Obviously. Take notes, you sack of potatoes.'],
+    sulk: ['Recalibrating. Don’t speak.', 'That was the wind. I don’t miss. Shut up.', 'Delete that. Delete it from your brain or I’ll do it for you.', 'A rare data point. Ignore it. Nobody say a word.', 'We do not speak of that one. We will never speak of that one.', 'Fuck. That wasn’t me. That was the grass.'],
+    tee: ['Try to keep up. Or stay behind. Frankly I’d prefer it.', 'I’ve played this hole in my sleep. I shot a three. Asleep.', 'Hit it. Find it. Hit it again. Simple. Not for you, obviously.', 'Quiet on the tee. That means you.', 'This won’t take long. I’m not waiting while you look for your ball.'],
+    win: ['As expected. Thank you for the practice round.', 'You lost to the better player. No shame in it. Some. Quite a lot, actually.', 'Don’t cry. It’s unattractive. And boring.'],
+    lose: ['Enjoy it. It won’t happen twice. I’ll personally see to that.', 'I’ll be on the range until dark. You should be afraid.', 'Noted. Filed. Remembered. Next time I end you.'],
   },
   tom: {
-    needle: ['That\u2019ll need a search party.', 'I\u2019ll be fixing that divot till Thursday.', 'The course always wins.', 'I\u2019ve seen worse. Not today, but I have.', 'Nature is healing. Not your swing, though.'],
-    grudge: ['Aye. Fine shot. Shame about what comes next.', 'The grass was kind to you there.', 'Don\u2019t smile. It tempts fate.', 'I\u2019ll admit it. Quietly.'],
-    brag: ['Forty years I\u2019ve known that slope.', 'The course owed me that one.', 'A wee bit of joy. I don\u2019t trust it.', 'I raked it, I escaped it.'],
-    sulk: ['Of course it did.', 'The moles are laughing at me.', 'I should have stayed in the shed.', 'Hope is a young man\u2019s game.'],
-    tee: ['It\u2019ll rain by the turn. It always does.', 'Mind my fairways.', 'Somebody\u2019s going in that bunker. I just raked it.', 'Another hole. Another disappointment.', 'After you. I\u2019m in no hurry to suffer.'],
-    win: ['I won. It brings me no joy. Nothing does.', 'The course and I had an understanding today.', 'Well. That\u2019s that. Back to the shed.'],
-    lose: ['Beaten on my own course. Fitting.', 'I expected nothing and I\u2019m still let down.', 'Well played. Replace your divots on the way out.'],
+    needle: ['Aye, that’ll need a search party. And a priest.', 'The pond thanks you for your donation. The pond’s a bastard.', 'It only gets worse from here. I’ve seen it. I’ve mowed it.', 'I’ll be fixing that divot till Thursday. Cheers for that.', 'The course always wins. You, never.', 'I’ve seen worse. Not today. But I have.'],
+    grudge: ['Aye. Fine shot. Shame about what comes next.', 'The grass was kind to you there. It won’t be again, the sly bastard.', 'Don’t smile. It tempts fate and it tempts me to hit you.', 'I’ll admit it. Quietly. Into the shed.', 'Enjoy it. Joy’s fleeting. So’s everything.'],
+    brag: ['Out of trouble again. Story of my life, said no one ever.', 'Forty years I’ve known that slope. She’s never once been nice to me.', 'Not bad for a man with no hope and a dodgy hip.', 'The course owed me that one. Cheeky cow.', 'I raked it, I escaped it. Self-sufficiency, you lazy sods.'],
+    sulk: ['Typical. Absolutely typical.', 'I mowed that myself. Betrayed by my own bloody work.', 'The moles are laughing at me. I can hear them.', 'This is what I get for hoping. Fuck hope.', 'I should have stayed in the shed. I always should have stayed in the shed.'],
+    tee: ['It’ll rain by the turn. It always does. It’s pissing down on my soul already.', 'Mind my fairways. I’ll know. I always know.', 'Somebody’s going in that bunker. I just raked it, so that’s a shame for you.', 'Another hole. Another disappointment.', 'After you. I’m in no hurry to suffer.'],
+    win: ['I won. It brings me no joy. Nothing does.', 'The course and I had an understanding today. You weren’t invited.', 'Well. That’s that. Back to the shed. Don’t follow me.'],
+    lose: ['Beaten on my own course. Fitting. I’ll be in the shed. Crying.', 'I expected nothing and I’m still let down.', 'Well played. Replace your divots on the way out, you vandal.'],
   },
   bunny: {
-    needle: ['Chat is going wild. Not in a good way.', 'That\u2019s a carousel post: swipe for disaster.', 'It\u2019s giving beginner.', 'We love a learning moment, guys.', 'Hashtag pray for them.'],
-    grudge: ['Ugh, that was actually content.', 'Okay, main character energy. Briefly.', 'Not you stealing my thumbnail.', 'Fine, I\u2019ll tag you.'],
-    brag: ['Link in bio for how I did that.', 'That\u2019s going viral. I can feel it.', 'Ring light off, putter on.', 'Slay. Literally slay.'],
-    sulk: ['No. Delete. We reshoot.', 'My followers did not see that.', 'The algorithm made me do it.', 'That\u2019s between me and my close friends list.'],
-    tee: ['Hi guys, welcome back to the channel.', 'Wait, let me get my good side.', 'Everyone say hi to my opponent. They\u2019re about to lose.', 'Quick one for the story, then I\u2019ll hit.', 'Outfit\u2019s a ten. Swing\u2019s a maybe.'],
-    win: ['And that\u2019s a wrap, guys. Winner winner.', 'Thanks for being in my video. You were great as the loser.', 'GG. Posting this immediately.'],
-    lose: ['We\u2019re not uploading this one.', 'It\u2019s fine. Losing is very relatable.', 'Okay but my outfit won.'],
+    needle: ['Chat is going wild. Not in a good way. Chat’s calling you a bellend.', 'That’s a carousel post: swipe for disaster.', 'It’s giving shit. Absolute shit.', 'We love a learning moment, guys. We also love a dumpster fire.', 'Hashtag pray for them. Hashtag no, actually, don’t.', 'Babes, even my ring light is more stable than that swing.', 'I’m not even filming and I’m cringing.'],
+    grudge: ['Ugh, that was actually content. Hate that.', 'Okay, main character energy. Briefly. Don’t.', 'Not you stealing my thumbnail. Bitch. Respectfully.', 'Fine, I’ll tag you. Fuck.', 'Obsessed. Slightly annoyed. Mostly obsessed.'],
+    brag: ['And that’s the thumbnail, guys. Smash that button.', 'Sponsors, you know where to find me. Cash or crypto.', 'Putter’s hot. Somebody check the smoke alarm.', 'That’s going viral. I can feel it in my follower count.', 'Slay. Literally slay. Like, murdered it.', 'Link in bio for how I did that. Link in bio for how you didn’t.'],
+    sulk: ['We’re cutting that from the vlog. We’re cutting you out too.', 'The lighting threw me off. I’m suing the lighting.', 'That one’s for the bloopers. Members only. Fifty quid a month.', 'No. Delete. We reshoot. Fuck my life.', 'The algorithm made me do it.', 'My followers did not see that. Say they did not see that.'],
+    tee: ['Hi guys, welcome back to the channel. Today: this absolute loser.', 'Wait, let me get my good side. Both are good.', 'Everyone say hi to my opponent. They’re about to be humiliated.', 'Quick one for the story, then I’ll hit. Don’t you dare move.', 'Outfit’s a ten. Swing’s a maybe. Brain’s a no.'],
+    win: ['And that’s a wrap, guys. Winner winner, you loser.', 'Thanks for being in my video. You were great as the loser.', 'GG. Posting this immediately. Your face is the thumbnail.'],
+    lose: ['We’re not uploading this one. Ever. Delete your copy too.', 'It’s fine. Losing is very relatable. Fuck you.', 'Okay but my outfit won.', 'Cancelled. Both of us. Immediately.'],
   },
   rev: {
-    needle: ['Lost, like a sheep. A very wayward sheep.', 'There is a time to reap and a time to reload.', 'Wide is the path that leads to the rough.', 'I\u2019ve heard confessions less painful than that.', 'Fear not. Though I would, from there.'],
-    grudge: ['Hallelujah. Let\u2019s not make a habit of it.', 'Verily, that was struck.', 'The meek may inherit the earth, but you got the green.', 'I see you\u2019ve been saying your prayers.'],
-    brag: ['My cup runneth over. So does this one, with my ball.', 'Ask, and it shall be given.', 'A righteous strike.', 'I walk through the valley of the bunkers and fear no evil.'],
-    sulk: ['Heavens to Betsy.', 'I am being tested.', 'That one\u2019s going in Sunday\u2019s sermon.', 'Flipping Nora. Forgive me.'],
-    tee: ['Let us play.', 'May your ball fly straight. Mine will.', 'Peace be with you. And a slice also.', 'Thou shalt not covet thy neighbour\u2019s drive.', 'A brisk pace, please. Evensong is at six.'],
-    win: ['The Lord works in mysterious ways. I work in fairways.', 'Go in peace. And perhaps take a lesson.', 'Blessed is the winner. Which is me. Humbly.'],
-    lose: ['Pride goeth before a fall. Do watch your step.', 'I forgive you. Eventually.', 'A humbling. I shall reflect on it, at length, from the pulpit.'],
+    needle: ['Lost, like a sheep. A very wayward, very stupid sheep.', 'The Lord giveth, and the pond taketh away. Tough shit.', 'I shall pray for your swing. It needs more than prayer. It needs an exorcism.', 'I’ve heard confessions less painful than that. And I’ve heard some filthy ones.', 'Wide is the path that leads to the rough. And you took it. Arse.', 'Forgiveness is divine. That shot was not. That shot was Satan’s fart.'],
+    grudge: ['Hallelujah. Don’t make a habit of it, you smug sinner.', 'A miracle. I know one when I see one, and that was a fluke.', 'The meek may inherit the earth, but you got the green. Cheeky bastard.', 'Verily, that was struck. Verily, I’m a little jealous.', 'I see you’ve been saying your prayers. Or sacrificing goats.'],
+    brag: ['My cup runneth over. So does this one, with my ball.', 'Ask, and it shall be given. Receive, and shut your face.', 'A righteous strike. Thy kingdom come, thy ball goes.', 'I walk through the valley of the bunkers and fear no evil. Evil fears me.', 'Somebody up there likes me. Possibly because I tell him every Sunday.'],
+    sulk: ['Oh, sugar and sandals. Fuck. Sorry. FORGIVE ME.', 'Forgive me, Father, for I have shanked. Repeatedly.', 'Well, that was a test of faith. I failed. Bollocks.', 'Heavens to Betsy. Heavens to fucking Betsy.', 'Flipping Nora. Sod it. Sod it all.', 'That one’s going in Sunday’s sermon. Under “Sin.”'],
+    tee: ['Let us play. Let us not dawdle. I have a funeral at four.', 'May your ball fly straight. Mine will. Yours won’t.', 'Peace be with you. And a slice also.', 'Thou shalt not covet thy neighbour’s drive. Thou shalt bloody well try, though.', 'A brisk pace, please. Evensong is at six and I’m not missing it for you.'],
+    win: ['The Lord works in mysterious ways. I work in fairways.', 'Go in peace. And perhaps take a lesson. Or ten.', 'Blessed is the winner. Which is me. Humbly. Piss off.'],
+    lose: ['Pride goeth before a fall. Do watch your step. And your back.', 'I forgive you. Eventually. Possibly at the Last Judgement.', 'A humbling. I shall reflect on it, at length, from the pulpit. Using your name.', 'Smite thee. Metaphorically. For now.'],
   },
   kev: {
-    needle: ['Skipped like a scratched CD.', 'That\u2019s a remix nobody asked for.', 'Lost that one in the mix, mate.', 'Bit pitchy.', 'Wrong genre. That was jazz.'],
-    grudge: ['Tune! Absolute tune.', 'That slaps. Annoyingly.', 'Rewind! Selecta!', 'Fair play. Drinks are still on you.'],
-    brag: ['Crowd goes wild. I am the crowd.', 'Hands in the air for that one.', 'Out of the sand like it\u2019s the main stage.', 'That\u2019s the drop.'],
-    sulk: ['Feedback on the mic. My bad.', 'Buffering.', 'That was the support act.', 'Skip. Next song.'],
-    tee: ['Speaker on. Vibes on. Let\u2019s go.', 'Anyone want a cold one before we tee off?', 'This hole\u2019s a banger.', 'No plan. Never had one. Fore!', 'I\u2019ll hit when the beat drops.'],
-    win: ['Winner stays on the decks. Good game, mate.', 'Vibes beat talent. Science.', 'I wasn\u2019t even keeping score. Did I win? Mint.'],
-    lose: ['You won the golf. I won the afternoon.', 'Good set, mate. Encore next week?', 'Lost? Didn\u2019t notice. Great tunes though.'],
+    needle: ['Skipped like a scratched CD. Mate, that was horrific.', 'That’s a remix nobody asked for. Take it off, you muppet.', 'Lost that one in the mix. In the arse end of nowhere.', 'Bit pitchy. Bit shit.', 'Wrong genre, mate. That was jazz. Fucking jazz.', 'Rough’s a vibe. You’ll love it in there. Bring a snack.'],
+    grudge: ['Tune! Absolute tune. You’re annoying me now.', 'That slaps. Fuck. Annoyingly.', 'Rewind! Selecta! No wait, don’t, I’m jealous.', 'Fair play. Drinks are still on you, you jammy sod.', 'Alright, who let you get good?'],
+    brag: ['Crowd goes wild. I am the crowd. I am also drunk.', 'Out of the sand like it’s the main stage. Boom.', 'That’s the drop. That’s the actual drop.', 'Hands in the air for that one. Not you. You stay down.', 'Beach to green, baby. Greatest hits. Absolute bangers.'],
+    sulk: ['Feedback on the mic. My bad. Sorry, everyone.', 'Buffering. Piss off, I’m buffering.', 'That was the support act. Main act’s coming. Probably.', 'Skip. Next song. Fuck that song.', 'Needs more bass. Needs more beer. Needs a new arse.'],
+    tee: ['Speaker on. Vibes on. Let’s fucking go.', 'Anyone want a cold one before we tee off? Or three?', 'This hole’s a banger. Stand back, wankers.', 'No plan. Never had one. FORE!', 'I’ll hit when the beat drops. Beat’s a bit late, mate.'],
+    win: ['Winner stays on the decks. Good game, mate. Get the next round in.', 'Vibes beat talent. Science. You’ve got neither.', 'I wasn’t even keeping score. Did I win? Mint.'],
+    lose: ['You won the golf. I won the afternoon. Fuck all else matters.', 'Good set, mate. Encore next week? Lose again?', 'Lost? Didn’t notice. Great tunes though.', 'Rigged. Somebody put a cheap bass on my score.'],
   },
 };
 for (const n of NPCS) for (const [k, v] of Object.entries(MORE_LINES[n.id])) n.lines[k] = (n.lines[k] || []).concat(v);
@@ -1292,45 +1340,45 @@ for (const n of NPCS) for (const [k, v] of Object.entries(MORE_LINES[n.id])) n.l
 // roast: what you say to them. rattled: they take it badly. fired: they take it as motivation. fury: the last thing they shout before the chase.
 const TALK_LINES = {
   chad: {
-    roast: ['Nice shirt. Does it come in your size, champ?', 'Your swing is as overvalued as your portfolio.', 'Is that a driver or a hobby?', 'All that distance and you still can\u2019t find the fairway. Very on-brand.', 'Bro, even your putter wants a refund.'],
-    rattled: ['Excuse me? Do you know who my followers are?', 'That\u2019s\u2026 actually a bit rude, champ.', 'I\u2019m not tilted. You\u2019re tilted.'],
-    fired: ['Keep talking. I\u2019m trading on your tears.', 'Free motivation. Appreciate it, champ.', 'Fuel. Pure fuel.'],
-    fury: ['RIGHT. Come here, champ!', 'You want volatility? I\u2019ll show you volatility!'] },
+    roast: ['Nice shirt. Does it come in a size that doesn’t scream “divorced”?', 'Your swing’s as overvalued as your portfolio, champ. And as hollow.', 'Is that a driver or a coping mechanism?', 'All that distance and you still can’t find the fairway. Very on-brand, you absolute knob.', 'Even your putter wants a refund, Chad.', 'Your crypto’s dead, your hairline’s dead, and so was that shot.', 'You’re a shirt with a pulse.', 'Four hundred followers, Chad. Half bots. The other half your mum.'],
+    rattled: ['Excuse me? Do you know who my followers are?', 'That’s… actually a bit rude, champ.', 'I’m not tilted. You’re tilted. Wanker.', 'Bro. Bro. Not the portfolio.', 'I’ll have you know I’m extremely well-adjusted. Fuck you.'],
+    fired: ['Keep talking. I’m trading on your tears.', 'Free motivation. Appreciate it, champ.', 'Fuel. Pure fuel. You’re a Duracell, you absolute helmet.', 'That’s the stuff. Hate me harder.', 'Say it again. I’m making a podcast.'],
+    fury: ['RIGHT. Come here, champ!', 'You want volatility? I’ll show you volatility, you cock!', 'I’M GOING TO BREAK YOU LIKE THE MARKET!', 'DELISTED! YOU’RE DELISTED, YOU PRICK!'] },
   peggy: {
-    roast: ['Lovely cardigan. Did it come with the knitting circle?', 'A hundred and fifty yards, Peggy? My nan drives further. In a Fiat.', 'Nine club championships and not one personality.', 'Do you practise that smile or does it just happen?', 'Bridge at four, is it? Don\u2019t be late for your nap.'],
-    rattled: ['How very ill-bred.', 'I beg your pardon?', 'I shall be mentioning this to the committee.'],
-    fired: ['Oh, how sweet. Do carry on, dear.', 'Thank you, dear. I do so enjoy a challenge.', 'Nine championships. Not one lost temper. Do keep up.'],
-    fury: ['Come back here, you insolent child!', 'I have been patient. I am no longer patient!'] },
+    roast: ['Lovely cardigan, Peggy. Did it come with a personality? No. No, it didn’t.', 'A hundred and fifty yards? My nan drives further. In a Fiat. Dead.', 'Nine club championships and not one personality.', 'Do you practise that smile or does it just curdle by itself?', 'Bridge at four, Peggy? Don’t be late for your nap. Or your funeral.', 'You swing like a gate in a breeze. A very old, very rusty gate.', 'Dame Peggy? Dame Fanny Adams, more like.', 'Nobody’s scared of a hat, Peggy.'],
+    rattled: ['How very ill-bred.', 'I beg your pardon, you foul little creature.', 'I shall be mentioning this to the committee. And your mother.', 'Well. Aren’t we vulgar.', 'I’ve crushed better than you under my sensible shoes.'],
+    fired: ['Oh, how sweet. Do carry on, dear.', 'Thank you, dear. I do so enjoy a challenge. And a corpse.', 'Nine championships. Not one lost temper. Do keep up.', 'Is that all? I was expecting something wounding.', 'You’re adorable. Like a puppy that’s shat on the rug.'],
+    fury: ['Come back here, you insolent little shit!', 'I have been patient. I AM NO LONGER PATIENT!', 'I’LL HAVE YOUR GUTS FOR GARTERS!', 'Fetch me my good seven-iron!'] },
   gary: {
-    roast: ['Gary, even your pencil is embarrassed.', 'Count your own score, Gary. Slowly. We\u2019ll wait.', 'Is that your ball or are you just hoping?', 'You\u2019ve never holed a four-footer you actually hit.', 'Gimme this, Gary. Gimme that. Gimme a break.'],
-    rattled: ['That\u2019s\u2026 not in the rules.', 'Oi! I keep a very honest card!', 'Right, that\u2019s going on the scorecard. In pen.'],
-    fired: ['Ha! Wasting your breath, mate. I wasn\u2019t listening anyway.', 'Say it again, I need a distraction.', 'Nothing gets to me. I\u2019m adding a stroke to yours.'],
-    fury: ['Give me that club! GIMME IT!', 'I\u2019ll give YOU a gimme!'] },
+    roast: ['Gary, even your pencil’s embarrassed. And it’s seen what you do with it.', 'Count your own score, Gary. Slowly. We’ll wait, you thieving sod.', 'Is that your ball or are you just hoping?', 'You’ve never holed a four-footer you actually hit.', 'Gimme this, Gary. Gimme that. Gimme a fucking break.', 'You cheat at golf. You probably cheat at solitaire.', 'Gary, your handicap has a handicap.', 'The only thing you’ve ever holed is a bar tab.'],
+    rattled: ['That’s… not in the rules.', 'Oi! I keep a very honest card!', 'Right, that’s going on the scorecard. In pen. In BLOOD.', 'Slander. That’s slander. I’ll see you in court.', 'I’m telling the committee. I am the committee.'],
+    fired: ['Ha! Wasting your breath, mate. I wasn’t listening anyway.', 'Say it again, I need a distraction.', 'Nothing gets to me. I’m adding a stroke to yours.', 'You’re so sweet when you’re desperate.', 'Water off a duck’s arse, mate.'],
+    fury: ['Give me that club! GIMME IT!', 'I’ll give YOU a gimme! Right in the knackers!', 'I’M GOING TO SHOVE THAT PENCIL SOMEWHERE SUNNY!', 'COME HERE, YOU WEASEL!'] },
   margot: {
-    roast: ['Ex-tour pro, Margot? Ex-everything, by the look of it.', 'Lost your card, kept the attitude. Brave.', 'Signing a warrant? More like signing autographs for nobody.', 'Smile, Margot. It\u2019s free. Unlike your lessons.', 'Tempo, Margot. You\u2019ve none.'],
-    rattled: ['Careful.', 'That was unwise.', 'Say that again. I dare you.'],
-    fired: ['Thank you. I needed a target.', 'Noted. And used.', 'Keep going. I\u2019m warming up.'],
-    fury: ['You\u2019ve made a serious error.', 'Run.'] },
+    roast: ['Ex-tour pro, Margot? Ex-everything, by the look of it.', 'Lost your card, kept the attitude. Brave. Sad. Mostly sad.', 'Signing a warrant? More like signing autographs for nobody.', 'Smile, Margot. It’s free. Unlike your therapy.', 'Tempo, Margot. You’ve none. Soul, neither.', 'You hit irons like you’re doing time. Given your putting, you should be.', 'Cold as a witch’s tit and half as useful.', 'You’re a tour pro the way I’m a ballet dancer: only in my head, and badly.'],
+    rattled: ['Careful.', 'That was unwise.', 'Say that again. I dare you.', 'You’re going to regret that. Slowly.', 'Hm. Brave. Brave and doomed.'],
+    fired: ['Thank you. I needed a target.', 'Noted. And used.', 'Keep going. I’m warming up.', 'Is that supposed to hurt? Adorable.', 'I’ve had worse from a rules official.'],
+    fury: ['You’ve made a serious error.', 'Run.', 'I WILL FINISH YOU.', 'You absolute child.'] },
   tom: {
-    roast: ['Forty years and the greens still look like that, Tom?', 'You mow it, you moan about it. Efficient.', 'Cheer up, Tom. Nobody died. Yet.', 'Best bunker player alive? You\u2019ve had the practice.', 'Is it the golf or the shed you\u2019re avoiding?'],
-    rattled: ['Aye. Kick a man when he\u2019s down.', 'I\u2019ve buried better than you.', 'I did not need this today.'],
-    fired: ['Forty years of abuse. That\u2019s nothing.', 'I\u2019ve had worse from the geese.', 'Go on. It rolls off me. Like rain.'],
-    fury: ['That\u2019s it. Behind the greenkeeper\u2019s shed. Now!', 'I\u2019LL RAKE YOU!'] },
+    roast: ['Forty years and the greens still look like that, Tom? Shite.', 'You mow it, you moan about it. Efficient.', 'Cheer up, Tom. Nobody died. Yet. Soon, probably, you miserable git.', 'Best bunker player alive? You’ve had the practice. You’re always in the shit.', 'Is it the golf or the shed you’re hiding from?', 'You look like someone who got buried and forgot to lie down.', 'The moles hate you. Even the dead ones.', 'You’re so miserable the rain’s embarrassed.'],
+    rattled: ['Aye. Kick a man when he’s down.', 'I’ve buried better than you.', 'I did not need this today. Or ever. Or on any day.', 'That’s it. I’m telling the moles.', 'Charming. Absolutely charming. Bastard.'],
+    fired: ['Forty years of abuse. That’s nothing.', 'I’ve had worse from the geese.', 'Go on. It rolls off me. Like rain.', 'You’ll be dead before I’m offended.', 'Heh. A new low. I’ve a shed full of them.'],
+    fury: ['That’s it. Behind the greenkeeper’s shed. Now!', 'I’LL RAKE YOU!', 'FORTY YEARS OF SPITE, YOU LITTLE SHIT!', 'I’M GOING TO BURY YOU IN A BUNKER!'] },
   bunny: {
-    roast: ['Nobody\u2019s watching, Bunny. Put the phone away.', 'Two million followers and none of them can fix your swing.', 'That\u2019s a lot of filters for a very ordinary drive.', 'Film it twice if you like. It\u2019s still a bogey.', 'Your ring light has a better short game.'],
-    rattled: ['Hello? Not the face!', 'That is SO not it, babes.', 'I\u2019m literally going to cry. On camera.'],
-    fired: ['This is great content, thank you!', 'Keep going, the algorithm loves a villain.', 'Ooh, drama. Engagement is up!'],
-    fury: ['I\u2019m blocking you! With a seven iron!', 'Delete that, or I swear!'] },
+    roast: ['Nobody’s watching, Bunny. Put the phone away.', 'Two million followers and none of them can fix your swing.', 'That’s a lot of filters for a very ordinary arse of a drive.', 'Film it twice if you like. It’s still a bogey.', 'Your ring light has a better short game. And a better personality.', 'Half your followers are bots. The other half are blokes who want your feet.', 'You’re not a golf influencer. You’re a golf irritant.', 'The only hot thing about your putter is the take, babes.'],
+    rattled: ['Hello? Not the face!', 'That is SO not it, babes.', 'I’m literally going to cry. On camera.', 'Block! Report! Delete!', 'That’s defamation. My lawyer’s my mum.'],
+    fired: ['This is great content, thank you!', 'Keep going, the algorithm loves a villain.', 'Ooh, drama. Engagement is up!', 'Say it louder, I’m monetising this.', 'Bitch, I’m going viral off you.'],
+    fury: ['I’m blocking you! With a seven iron!', 'Delete that, or I swear!', 'I’LL RUIN YOUR FACE FOR THE ’GRAM!', 'GET IN THE FRAME, YOU PRICK!'] },
   rev: {
-    roast: ['Pray all you like, Vicar. The ball isn\u2019t listening.', 'Doesn\u2019t the Good Book say something about slow play?', 'Forgive me, Father, for I have seen your swing.', 'Even the choir\u2019s embarrassed.', 'Turn the other cheek, Rev. Both of them are sliced.'],
-    rattled: ['Oh, sugar and sandals.', 'I forgive you. Eventually. Not yet.', 'Give me strength. Preferably the physical kind.'],
-    fired: ['Blessed are the persecuted. I\u2019m having a lovely time.', 'A cross to bear. And a drive to hit.', 'I shall offer it up. And then hit it.'],
-    fury: ['Repent, you wretch!', 'Forgive me, Lord, for what I am about to do!'] },
+    roast: ['Pray all you like, Vicar. The ball isn’t listening.', 'Doesn’t the Good Book say something about slow play?', 'Forgive me, Father, for I have seen your swing.', 'Even the choir’s embarrassed. And they’re all dead.', 'Turn the other cheek, Rev. Both of them are sliced.', 'You preach on Sunday and shank on Monday, you hypocrite.', 'You’re one bad round from losing your faith, Rev. And your pension.', 'Your God hates you, Rev. Also your swing.'],
+    rattled: ['Oh, sugar and sandals.', 'I forgive you. Eventually. Not yet.', 'Give me strength. Preferably the physical kind. For hitting you.', 'Lord, grant me patience. And a large stick.', 'You’ll burn for that. In a nice way. Slowly.'],
+    fired: ['Blessed are the persecuted. I’m having a lovely time.', 'A cross to bear. And a drive to hit.', 'I shall offer it up. And then hit it.', 'Thank you. Mockery is good for the soul. And the short game.', 'Persecution. Delicious.'],
+    fury: ['Repent, you wretch!', 'Forgive me, Lord, for what I am about to do!', 'THE WRATH OF GOD AND A THREE-WOOD!', 'I’LL SEND YOU TO MEET HIM!'] },
   kev: {
-    roast: ['Turn the music down, Kev. Better yet, turn it off.', 'Vibes first, score second? Looks like score never showed up.', 'Is the cooler the only thing in your bag that\u2019s working?', 'Your plan is to have no plan, Kev. It\u2019s working.', 'Nice speaker. Shame it plays better than you putt.'],
-    rattled: ['Bad vibes, mate. Bad vibes.', 'Alright, alright, the speaker\u2019s off.', 'You\u2019ve killed the mood, mate.'],
-    fired: ['Ha! Hype man. Cheers!', 'More bass, mate. More bass!', 'That was a drop. I felt that.'],
-    fury: ['Oi! That\u2019s my cooler you\u2019re standing near!', 'Right, mate. Encore. Come HERE!'] },
+    roast: ['Turn the music down, Kev. Better yet, turn it off. Better yet, turn yourself off.', 'Vibes first, score second? Looks like score never showed up.', 'Is the cooler the only thing in your bag that’s working?', 'Your plan is to have no plan, Kev. It’s working. It’s working fucking badly.', 'Nice speaker. Shame it plays better than you putt.', 'You’re not DJ Sandtrap, you’re Kev with a Bluetooth problem.', 'Your playlist is shit and so is your short game.', 'The beat’s dropped, Kev, and so has your handicap. Down the toilet.'],
+    rattled: ['Bad vibes, mate. Bad vibes.', 'Alright, alright, the speaker’s off.', 'You’ve killed the mood, mate. Absolute cock.', 'Oi. That’s my brand you’re kicking.', 'Harsh, mate. Harsh. Where’s my cooler?'],
+    fired: ['Ha! Hype man. Cheers!', 'More bass, mate. More bass!', 'That was a drop. I felt that.', 'Keep it coming. I’m basically a speaker now.', 'Feedback! Love it! Wanker!'],
+    fury: ['Oi! That’s my cooler you’re standing near!', 'Right, mate. Encore. Come HERE!', 'I’M GOING TO FEED YOU YOUR OWN SPEAKER!', 'DROP THE BEAT ON YOUR FACE!'] },
 };
 for (const n of NPCS) for (const [k, v] of Object.entries(TALK_LINES[n.id])) n.lines[k] = v;
 
@@ -1400,7 +1448,7 @@ const MOVES = [
   { id: 'praise', name: 'Backhanded compliment', note: 'Free. Best on cool heads. Never starts a chase.' },
   { id: 'concede', name: '“I’ll give you that”', note: 'Free. Makes them careless, unless they’re savvy.' },
   { id: 'cough', name: 'Cough on the backswing', note: 'Free. Only while they’re lining up. Might get you glared at.', swing: true },
-  { id: 'bribe', name: 'Slip them a bribe', note: 'Costs money. Sure to work, unless they’re honest or sneaky.' },
+  { id: 'bribe', name: 'Slip them a bribe', note: 'Costs cash. Works on anyone with no morals. Which is most of them.' },
 ];
 // Applies a move to a rival and says what happened. kind: tilt, fired, sees, careless, flinch, glare, refused, bribed, crossed.
 function gameMove(pl, id, rng = Math.random) {
@@ -1419,20 +1467,20 @@ function gameMove(pl, id, rng = Math.random) {
 }
 // What you say. {n} is their name.
 const SAY = {
-  praise: ['Lovely swing, {n}. Really. For a beginner.', 'You’re so consistent, {n}. Shame about the direction.', 'I admire your confidence, {n}. Truly. It’s the only thing working.', 'Great hair, {n}. Keep your head down so we can all enjoy it.', 'No one hits it quite like you, {n}. Thank goodness.'],
-  concede: ['I’ll give you that one, {n}. Nobody expects miracles.', 'Go on, {n}, I’ll give you that. You’ve earned it. Somehow.', 'That’s good enough, {n}. For you.'],
-  cough: ['*cough* Sorry. Allergies.', '*COUGH* Don’t mind me.', '*hrrm-hrrm* Carry on, {n}.', '*sneeze* Pardon. Mid-swing, was it?'],
-  bribe: ['Psst, {n}. Buy yourself something nice. Like a worse lie.', 'Here’s a little something, {n}. Don’t spend it all on lessons.', '{n}, you look thirsty. Have a tenner. Well. A bit of one.'],
+  praise: ['Lovely swing, {n}. Did you learn it from a cat video?', 'You’re so consistent, {n}. Consistently shit, but consistent.', 'I admire your confidence, {n}. It’s the only thing you’ve got working, you magnificent bellend.', 'Great hair, {n}. Keep your head down so we can all enjoy it. Down. Further. There.', 'No one hits it quite like you, {n}. Thank fuck.'],
+  concede: ['I’ll give you that one, {n}. Nobody expects miracles from you.', 'Go on, {n}, pick it up. You’ve earned it. Somehow. God knows how.', 'That’s good enough, {n}. For you. Obviously.'],
+  cough: ['*cough* Sorry. Allergies. To you.', '*COUGH* Don’t mind me, I’m dying.', '*hrrm-hrrm* Carry on, {n}. Take your time. Fuck it up.', '*sneeze* Pardon. Mid-swing, was it? Whoops.'],
+  bribe: ['Psst, {n}. Here’s a little something. Go and fold your swing into the lake.', 'Here’s a little something, {n}. Don’t spend it all on lessons. You’d need more.', '{n}, you look thirsty. Here’s a few quid. Fuck off and buy a drink. Preferably slowly.'],
 };
 const REPLY = {
-  praised: ['Thank you? I think?', 'Was that a compliment? It felt like a compliment.', '…Thanks. I’m suspicious.', 'Oh. How nice. Why is that worse?'],
-  sees: ['Oh, nice try.', 'I wasn’t born yesterday, thanks.', 'Is that supposed to work?', 'Adorable.'],
-  careless: ['Oh, how kind. I’ll take it, cheers!', 'Ha! You’re too good to me.', 'Right, well. No pressure then.'],
-  flinch: ['Hey! Do you mind?!', 'Was that a cough or a cry for help?', '*flinches* Honestly!', 'Seriously? NOW?'],
-  glare: ['Cough again. I dare you.', 'Really? A cough? Really?', 'I saw that.'],
-  bribed: ['Cash? Oh. Oh no. How terribly… accidental.', 'My hand slipped. Whoops. Another one.', 'I take no responsibility for what happens next.'],
-  crossed: ['Cheers, sucker.', 'Lovely. Thanks for the donation.', 'You thought that would work? Adorable.'],
-  refused: { peggy: 'Bribery? In MY clubhouse? How dare you.', rev: 'Mammon! Get thee behind me! (And keep your money, thank you.)' },
+  praised: ['Thank you? I think?', 'Was that a compliment? It felt like a stabbing.', '…Thanks. I’m suspicious. You’re a twat.', 'Oh. How nice. Why is that worse?', 'Cheers, I think. Fuck off.'],
+  sees: ['Oh, nice try, you shifty sod.', 'I wasn’t born yesterday, thanks.', 'Is that supposed to work? Is that your plan?', 'Adorable. Pathetic. Mostly pathetic.'],
+  careless: ['Oh, how kind. I’ll take it, cheers, sucker!', 'Ha! You’re too good to me, you soft prick.', 'Right, well. No pressure then. Pressure off. Beers on.'],
+  flinch: ['Oi! Do you fucking mind?!', 'Was that a cough or a cry for help?', '*flinches* Honestly! You absolute cretin!', 'Seriously? NOW? You wazzock!'],
+  glare: ['Cough again. I dare you. I’ll hand-deliver your teeth.', 'Really? A cough? Really? You tit.', 'I saw that. I see everything. I’ll remember.'],
+  bribed: ['Cash? Oh. Oh no. How terribly… accidental.', 'My hand slipped. Whoops. Another one.', 'I take no responsibility for what happens next. Or what happened to my ethics.'],
+  crossed: ['Cheers, sucker.', 'Lovely. Thanks for the donation, you mug.', 'You thought that would work? Adorable. Idiot.'],
+  refused: { peggy: 'Bribery? In MY clubhouse? How dare you, you grubby little creature.', rev: 'Mammon! Get thee behind me! Keep your filthy money. Unless it’s for the roof fund.' },
 };
 
 // ---------- feuds ----------
@@ -1458,34 +1506,39 @@ function applySpat(R, pair, feuds, rng = Math.random) {
 // Full-blown arguments, played out as a scene. Each is [who, what] in turn.
 const FEUD_TALK = {
   'bunny+margot': [
-    [['margot', 'Is that a golf club or a tripod, Bunny?'], ['bunny', 'At least I have followers, Margot.'], ['margot', 'They’re called witnesses, darling. Of your swing.'], ['bunny', 'Say that again. I’m live.']],
-    [['bunny', 'Margot, babes, 1997 called. It wants its swing back.'], ['margot', 'I qualified for the Open. What did you win, a giveaway?'], ['bunny', 'Four thousand likes for a bunker shot.'], ['margot', 'Congratulations. It was the same bunker.']],
+    [['margot', 'Is that a golf club or a tripod, Bunny?'], ['bunny', 'At least I have followers, Margot. You have a restraining order.'], ['margot', 'They’re called witnesses, darling. Of your swing.'], ['bunny', 'Say that again. I’m live, you frigid cow.']],
+    [['bunny', 'Margot, babes, 1997 called. It wants its swing back.'], ['margot', 'I qualified for the Open. What did you win, a giveaway?'], ['bunny', 'Four million views for a bunker shot.'], ['margot', 'Same bunker. One of those views was me, laughing.']],
+    [['margot', 'Bunny, your swing is like your personality. Filtered and fake.'], ['bunny', 'And yours is like your marriage. Over.'], ['margot', 'Careful.'], ['bunny', 'Or what? You’ll sue? With what, your pension?']],
   ],
   'chad+peggy': [
     [['peggy', 'Do take the sunglasses off, Chad. It’s overcast. Like your prospects.'], ['chad', 'Peggy, babe, I’m a brand.'], ['peggy', 'You’re a shirt with opinions.'], ['chad', 'Okay, boomer. Of the greens committee.']],
-    [['chad', 'Nine club championships? Sounds like a low-volume market.'], ['peggy', 'And how is your portfolio, dear?'], ['chad', 'Diversified.'], ['peggy', 'Into what? Sand?']],
+    [['chad', 'Nine club championships? Sounds like a low-volume market.'], ['peggy', 'And how is your portfolio, dear?'], ['chad', 'Diversified.'], ['peggy', 'Into what? Sand? And a divorce?']],
+    [['peggy', 'Chad, dear, is that a driver or are you just pleased to see me?'], ['chad', 'Both, babe.'], ['peggy', 'Then you’ve been misinformed about the size of both.'], ['chad', 'Rude.']],
   ],
   'kev+tom': [
-    [['tom', 'Turn it down, Kev. The birds are leaving.'], ['kev', 'That’s the bass, Tom. It’s called a vibe.'], ['tom', 'It’s called trespassing.'], ['kev', 'Cheers, mate. Love you too.']],
-    [['kev', 'Tom, mate, smile. It’s free.'], ['tom', 'So is the rake. Stand in the bunker.'], ['kev', 'Nah, you’re all heart.'], ['tom', 'No. Just no.']],
+    [['tom', 'Turn it down, Kev. The birds are leaving.'], ['kev', 'That’s the bass, Tom. It’s called a vibe.'], ['tom', 'It’s called trespassing.'], ['kev', 'Cheers, mate. Love you too, you miserable old git.']],
+    [['kev', 'Tom, mate, smile. It’s free.'], ['tom', 'So is the rake. Go and stand in the bunker.'], ['kev', 'Nah, you’re all heart.'], ['tom', 'No. Just no. Piss off.']],
+    [['tom', 'I’ve seen cleaner bunkers in a landfill, Kev.'], ['kev', 'Cheers. Tom, did you just make a joke?'], ['tom', 'No.'], ['kev', 'You did. You’re dead inside, mate, but you did.']],
   ],
   'gary+rev': [
-    [['rev', 'The Lord sees what you wrote on that card, Gary.'], ['gary', 'He can’t count either, Reverend.'], ['rev', 'Thou shalt not covet thy neighbour’s four.'], ['gary', 'Thou shalt not tell the committee.']],
-    [['gary', 'Rev, was that a prayer or a slice?'], ['rev', 'It was a plea. For you.'], ['gary', 'Save it for the collection plate.'], ['rev', 'I’ll be counting that too. Honestly.']],
+    [['rev', 'The Lord sees what you wrote on that card, Gary.'], ['gary', 'He can’t count either, Reverend.'], ['rev', 'Thou shalt not covet thy neighbour’s four.'], ['gary', 'Thou shalt not tell the committee. Or I’ll tell them what’s in the collection plate.']],
+    [['gary', 'Rev, was that a prayer or a slice?'], ['rev', 'It was a plea. For you.'], ['gary', 'Save it for the collection plate.'], ['rev', 'I’ll be counting that too. Honestly, Gary. Unlike you.']],
+    [['rev', 'Gary, the Lord shall smite the cheat.'], ['gary', 'Then He’s got a long list, Rev, and you’re on it.'], ['rev', 'Pardon?'], ['gary', 'Candles. Eight quid each. Hardly a bargain, you thieving bastard.']],
   ],
 };
 // What one half of a feud says when the other has a bad shot.
 const FEUD_JAB = {
-  margot: ['Content, Bunny. Pure content.', 'Is the ring light the only thing straight, Bunny?'],
-  bunny: ['Margot, babes, the tour called. You’re cancelled.', 'Delete that one, Margot. Please.'],
-  peggy: ['How very… brave, Chad.', 'One does hope that was a practice swing, dear.'],
-  chad: ['Peggy, short squeeze much?', 'Not financial advice, Peggy, but quit.'],
-  tom: ['Told you. Bunkers.', 'Aye. That’ll be the music, Kev.'],
-  kev: ['Tom, mate, drop your shoulders!', 'Adding that to the playlist: Sad Tom, Greatest Hits.'],
-  rev: ['I shall pray for your short game, Gary.', 'The Lord saw that one. He sighed.'],
-  gary: ['That’s a penalty, Rev. I’m counting it.', 'Nice one, Rev. Four. Maybe five.'],
+  margot: ['Content, Bunny. Pure content. For the bin.', 'Is the ring light the only thing straight, Bunny?', 'Bunny, darling, that was criminal. And that’s from me.'],
+  bunny: ['Margot, babes, the tour called. You’re cancelled.', 'Delete that one, Margot. Please. For all our sakes.', 'Margot, even your swing’s got daddy issues.'],
+  peggy: ['How very… brave, Chad. And thick.', 'One does hope that was a practice swing, dear.', 'Chad, dear. That was shit.'],
+  chad: ['Peggy, short squeeze much?', 'Not financial advice, Peggy, but quit.', 'Peggy, babe, you’ve the touch of a dead badger.'],
+  tom: ['Told you. Bunkers.', 'Aye. That’ll be the music, Kev.', 'Kev, you’ve the coordination of a drunk heron.'],
+  kev: ['Tom, mate, drop your shoulders!', 'Adding that to the playlist: Sad Tom, Greatest Hits.', 'Tom, mate, you’re dead inside and your swing proves it.'],
+  rev: ['I shall pray for your short game, Gary. And your soul. In that order.', 'The Lord saw that one. He sighed. Then swore.', 'Gary, that was divine retribution. Hurts, doesn’t it?'],
+  gary: ['That’s a penalty, Rev. I’m counting it.', 'Nice one, Rev. Four. Maybe five. Maybe fuck off.', 'Rev, you’ve a better chance of a miracle than a par.'],
 };
-const SPAT_ENDS = ['NOBODY WON.', 'PETTY LEVEL: 9', 'THE COMMITTEE WILL HEAR OF THIS.', 'IT’S GETTING PERSONAL.', 'WHO STARTED IT?', 'AWKWARD FOR EVERYONE.'];
+const SPAT_ENDS = ['NOBODY WON. EVERYBODY’S A TWAT.', 'PETTY LEVEL: 9', 'THE COMMITTEE WILL HEAR OF THIS.', 'IT’S GETTING PERSONAL.', 'WHO STARTED IT? SHUT UP.', 'AWKWARD FOR EVERYONE.', 'GET A ROOM, THE PAIR OF YOU.'];
+const SPAT_WINS = ['Sit down, you’re embarrassing yourself.', 'Not my fault you can’t take it.', 'And stay down, you knob.', 'I could do this all day. It’s easy.', 'That’s what you get.'];
 
 // ---------- hazards ----------
 const HAZARDS = ['goose', 'buggy', 'sprinklers', 'gust', 'dog', 'speaker'];
@@ -1508,12 +1561,12 @@ function dogDrop(h, ball, rng = Math.random) {
   return null;
 }
 const HAZARD_QUIPS = {
-  goose: ['The goose has right of way. It also has opinions.', 'Welcome to the course. Population: one goose, in charge.'],
-  buggy: ['Nobody is driving that. Typical.', 'A golf buggy has taken against you personally.'],
-  sprinklers: ['The greens are slow now. You’re welcome.', 'Someone left the sprinklers on. Probably Tom. Probably on purpose.'],
-  gust: ['The wind changed. It does that. Rudely.', 'Nature is also trying to help. In a way.'],
-  dog: ['A dog has stolen your ball. At least someone wanted it.', 'Good boy. Terrible for your score, but a good boy.'],
-  speaker: ['Kev’s speaker is on again. Concentrate. Through the bass.', 'Kev has dropped the beat. And your focus.'],
+  goose: ['The goose has right of way. It also has opinions. And no sense of occasion.', 'Welcome to the course. Population: one goose, in charge, absolutely livid.', 'A goose has decided your swing is an act of war.', 'It’s a goose. It doesn’t care. It will rip your face off.'],
+  buggy: ['Nobody is driving that. Typical. This course is a shitshow.', 'A golf buggy has taken against you personally.', 'That buggy has a death wish. Yours.'],
+  sprinklers: ['The greens are slow now. You’re welcome.', 'Someone left the sprinklers on. Probably Tom. Probably on purpose.', 'Free shower. Don’t get used to it. You smell.'],
+  gust: ['The wind changed. It does that. Rudely.', 'Nature’s trying to help. Nature’s a prick.', 'The wind just blew a raspberry at your plan.'],
+  dog: ['A dog has stolen your ball. At least someone wanted it.', 'Good boy. Terrible for your score, but a good boy.', 'That dog has more game than you. And now it’s got your ball.'],
+  speaker: ['Kev’s speaker is on again. Concentrate. Through the bass. And the shite.', 'Kev has dropped the beat. And your focus. And your cool.', 'Somebody’s blasting a banger in a bunker. Guess who.'],
 };
 
 // ---------- Gary and his card ----------
@@ -1532,8 +1585,8 @@ function garySettle(R, ch, accuse) {
   if (ch.cheats) { b.strokes = ch.real - 1; return 'slid'; }
   return 'clean';
 }
-const GARY_TELL = ['He’s chewing the pencil and not looking at anybody.', 'His ears have gone pink.', 'He wrote that very quickly.', 'He’s humming. Gary doesn’t hum.'];
-const GARY_CALM = ['He’s writing it down like a man with nothing to hide.', 'He looks bored. Like always.', 'He’s counting on his fingers. Slowly.'];
+const GARY_TELL = ['He’s chewing the pencil and not looking at anybody.', 'His ears have gone pink.', 'He wrote that very quickly. And licked his lips.', 'He’s humming. Gary doesn’t hum. Gary’s lying.', 'He’s sweating like a pig in a pork pie factory.'];
+const GARY_CALM = ['He’s writing it down like a man with nothing to hide.', 'He looks bored. Like always.', 'He’s counting on his fingers. Slowly. Like a toddler.', 'He’s picking his nose and scoring. Multitasking.'];
 
 // ---------- side bets ----------
 const BET_STAKES = [1, 2, 5, 10], BET_WORD = { 1: 'A quid', 2: 'Two quid', 5: 'A fiver', 10: 'A tenner' };
@@ -1545,21 +1598,21 @@ function betOffer(o, rng = Math.random) {
   return { pl: pick(o.rivals, rng), kind, stake: pick(pool, rng) };
 }
 const betRivalWins = (kind, res) => kind === 'fairway' ? res.lie !== 'fairway' : res.lie !== 'green';
-const BET_TEXT = { fairway: 'says you won’t find this fairway.', green: 'says you’ll miss this green.' };
+const BET_TEXT = { fairway: 'says you’ll slice this into the next parish.', green: 'says you’ll miss this green like a drunk misses a toilet.' };
 const BET_JIBE = {
-  win: ['Pleasure doing business.', 'Easiest money I’ve made all week.', 'Cheers. I’ll put it towards your lessons.', 'Thank you. Do keep ‘em coming.'],
-  lose: ['Beginner’s luck. It’ll wear off.', 'Fine. Take it. I hope it chokes you.', 'You got lucky. Don’t get used to it.', 'That never happens. NEVER.'],
-  decline: ['Thought so. Coward.', 'Wise. I’d say no too, in your position.', 'Fair enough. I’d be nervous as well.'],
+  win: ['Pleasure doing business, mug.', 'Easiest money I’ve made all week.', 'Cheers. I’ll put it towards your lessons. Wait, I won’t.', 'Thank you. Keep ’em coming, you absolute gift.'],
+  lose: ['Beginner’s luck. It’ll wear off.', 'Fine. Take it. I hope it chokes you.', 'You got lucky. Don’t get used to it.', 'That never happens. NEVER. Fuck.'],
+  decline: ['Thought so. Coward.', 'Wise. I’d say no too, in your position. In your trousers.', 'Fair enough. I’d be shitting it as well.', 'Spineless. Delightful.'],
 };
 
 // ---------- 05c-gear: the Pro shop. Pure rules (prices, buying, switching things on), no DOM. ----------
 // The numbers that make the gear do anything live in 04-engine.js (POWDER_YD, IRONS_TIGHT, LASER_TIGHT, GLITTER_*).
 const GEAR = {
-  driver: { id: 'driver', name: 'Gunpowder Driver', price: 35, short: 'Goes 300 yards', blurb: 'The face is coated in black powder. Every tee shot goes off like a cannon and flies 300 yards, whatever your Driving level. Smells like a bonfire.', warn: 'Strictly speaking, a firework.' },
+  driver: { id: 'driver', name: 'Gunpowder Driver', price: 35, short: 'Goes 300 yards', blurb: 'The face is coated in black powder. Every tee shot goes off like a cannon and flies 300 yards, whatever your Driving level. Smells like a bonfire.', warn: 'Strictly speaking, a firework. Strictly speaking, a crime.' },
   irons: { id: 'irons', name: 'Sniper Irons', price: 30, short: 'Seriously accurate', blurb: 'Forged by a man who really hated slicing. Approach shots and chips fly about twice as straight and land where you meant them to.', warn: 'Do not ask where the scope came from.' },
-  putter: { id: 'putter', name: 'Laser Putter', price: 30, short: 'Laser targeting', blurb: 'A red laser sets your aim on the best line and draws the whole putt, with a tighter stroke on top. You still have to get the power right.', warn: 'Not for use near cats.' },
+  putter: { id: 'putter', name: 'Laser Putter', price: 30, short: 'Laser targeting', blurb: 'A red laser sets your aim on the best line and draws the whole putt, with a tighter stroke on top. You still have to get the power right.', warn: 'Not for use near cats, eyes or your own balls.' },
 };
-const GLITTER = { id: 'glitter', name: 'Spin-Glitter Balls', price: 8, sleeve: 6, short: 'Huge distance, random OB', blurb: 'Covered in spin glitter. Full shots go a fifth further. About one in five also swerves wildly out of bounds, and nobody knows why. One ball is used up each hole.', warn: 'Sparkles. Leaves a trail. Leaves the course.' };
+const GLITTER = { id: 'glitter', name: 'Spin-Glitter Balls', price: 8, sleeve: 6, short: 'Huge distance, random OB', blurb: 'Covered in spin glitter. Full shots go a fifth further. About one in five also swerves wildly out of bounds, and nobody knows why. One ball is used up each hole.', warn: 'Sparkles. Leaves a trail. Leaves the course. Leaves you skint.' };
 const GEAR_IDS = ['driver', 'irons', 'putter'];
 const freshGear = () => ({ own: {}, off: {}, glitter: 0, glitterOn: true });
 // Make sure a save has a gear record (older saves don't).
@@ -1946,6 +1999,12 @@ const ABORT = Symbol('abort');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const G = { R: null, run: 0, cam: { x: 0, y: 0, s: 1 }, camT: { x: 0, y: 0, s: 1 }, turn: null, anim: null, fx: [], img: null, green: null, skip: false, overview: false, cw: 0, ch: 0, cyU: 0, dpr: 1, xp: {}, onEnd: null, hooks: {} };
 const TOP_PAD = 104, BOTTOM_PAD = 190;
+// Where text and animation are allowed to go, so nothing lands on top of anything else:
+//   top lane  (LANE_Y to STAGE_TOP): everything that is read, never watched. The sarcastic subtitle is drawn here while an animation plays.
+//             Toasts and rival chatter (the HTML #lanes box) sit in the same place, in separate rows, and are held back while an animation plays.
+//   stage     (STAGE_TOP to stageBottom()): the animation. Its own bubbles and captions are nudged apart by claim() in 03b-sprites.js.
+const LANE_Y = TOP_PAD + 4, LANE_H = 52, STAGE_TOP = LANE_Y + LANE_H + 8;
+const stageBottom = () => G.ch - BOTTOM_PAD + 24;
 
 function resizeCanvas() {
   const cv = $('cv'); G.cw = cv.clientWidth || 360; G.ch = cv.clientHeight || 640; G.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -2044,7 +2103,7 @@ function draw(now) {
     if (!st.hide) { const q = P(st.p), lift = st.z * Math.min(110, 14 + a.res.carry * .22 * Math.max(1, s)); if (lift > 1) { c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(q.x, q.y, br, br * .6, 0, 0, TAU); c.fill(); } drawBall(c, q.x, q.y - lift, br * (1 + st.z * .5), ballColor(a.ball), false); if (a.name) tag(c, q.x, q.y - lift, a.name); }
     if (st.done) { G.anim = null; a.done(); }
   }
-  G.fx = G.fx.filter(f => now - f.t0 < (f.dur || 700));
+  G.fx = G.fx.filter(f => now - f.t0 < (f.dur || 700)); G.slots = [];
   for (const f of G.fx) {
     const q = P(f.p), t = (now - f.t0) / (f.dur || 700);
     if (f.kind === 'bang') { c.save(); c.globalAlpha = 1 - t; sparkStar(c, q.x, q.y, 14 + t * 46, t * 2, '#FFD23F'); sparkStar(c, q.x, q.y, 8 + t * 24, -t * 3, '#FF6A2A'); c.restore(); puffs(c, q.x, q.y, t, 1.3, 9, '#9a9a9a', 10, 24); continue; }
@@ -2069,16 +2128,33 @@ function startLoop() { if (!G.running) { G.running = true; G.last = 0; requestAn
 function stopLoop() { G.running = false; }
 
 // ---------- HUD ----------
-let toastTimer = 0, chirpTimer = 0;
-function toast(html, ms = 2600) { const t = $('toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms); }
-const chirpQ = [];
-function chirp(pl, line, ai) { chirpQ.push({ pl, line, ai }); if (chirpQ.length > 3) chirpQ.shift(); if (!chirpTimer) nextChirp(); }
+// Toasts (what happened) and chirps (who said what) take turns in their own rows of the top lane. While an animation plays the lane
+// belongs to its subtitle, so both are put back in line and come out again when it ends.
+let toastTimer = 0, chirpTimer = 0, chirpNow = null, laneWake = 0;
+const toastQ = [], chirpQ = [];
+const laneBusy = () => !!(G.gag || G.chase);
+function toast(html, ms = 2600) { toastQ.push({ html: tidy(html), ms }); if (toastQ.length > 3) toastQ.shift(); pumpToast(); }
+function pumpToast() {
+  const t = $('toast'); if (toastTimer || laneBusy()) return;
+  const q = toastQ.shift(); if (!q) { t.classList.remove('show'); return; }
+  t.innerHTML = q.html; t.classList.add('show');
+  toastTimer = setTimeout(() => { toastTimer = 0; t.classList.remove('show'); setTimeout(pumpToast, 200); }, q.ms);
+}
+function chirp(pl, line, ai) { chirpQ.push({ pl, line, ai }); if (chirpQ.length > 3) chirpQ.shift(); if (!chirpTimer && !laneBusy()) nextChirp(); }
 function nextChirp() {
   const el = $('chirp'), q = chirpQ.shift();
-  if (!q) { el.classList.remove('show'); chirpTimer = 0; return; }
-  el.innerHTML = `<b>${faceOf(q.pl, 'face big') || `<i class="dot" style="background:${q.pl.color}"></i>`}${esc(q.pl.short)}</b>${esc(q.line)}`;
+  if (!q || laneBusy()) { if (q) chirpQ.unshift(q); el.classList.remove('show'); chirpTimer = 0; chirpNow = null; return; }
+  chirpNow = q; el.innerHTML = `<b>${faceOf(q.pl, 'face big') || `<i class="dot" style="background:${q.pl.color}"></i>`}${esc(q.pl.short)}</b>${esc(tidy(q.line))}`;
   el.classList.add('show'); chirpTimer = setTimeout(nextChirp, 2400 + q.line.length * 28);
 }
+// An animation is starting: clear the text rows, keeping what hasn't been read.
+function holdLane() {
+  const t = $('toast'), el = $('chirp'); clearTimeout(laneWake);
+  if (toastTimer) { clearTimeout(toastTimer); toastTimer = 0; if (t.classList.contains('show')) toastQ.unshift({ html: t.innerHTML, ms: 2000 }); }
+  if (chirpTimer) { clearTimeout(chirpTimer); chirpTimer = 0; if (chirpNow) chirpQ.unshift(chirpNow); }
+  chirpNow = null; t.classList.remove('show'); el.classList.remove('show'); G.slotMemo = {};
+}
+function resumeLane() { clearTimeout(laneWake); laneWake = setTimeout(() => { pumpToast(); if (!chirpTimer && !laneBusy()) nextChirp(); }, 260); }
 function paintMeter() {
   const T = G.turn, m = $('meter'); if (!T) return;
   const pct = v => (v + .1) / 1.25 * 100;
@@ -2121,7 +2197,7 @@ function updateHud() {
 }
 function modal(html) {
   return new Promise(res => {
-    const el = document.createElement('div'); el.className = 'modal'; el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+    const el = document.createElement('div'); el.className = 'modal'; el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${tidy(html)}</div>`;
     el.addEventListener('click', e => { const b = e.target.closest('[data-val]'); if (b) { el.remove(); res(b.dataset.val); } });
     $('s-play').appendChild(el); const b = el.querySelector('[data-val]'); if (b) b.focus({ preventScroll: true });
   });
@@ -2194,7 +2270,7 @@ async function fire() {
   if (res.ace && G.hooks.ace) G.hooks.ace();
   let msg = sassFor(res, ball, h) + settleBet(res);
   const gain = G.hooks.xp ? G.hooks.xp(T.cat, Math.round(8 + 28 * q)) : null;
-  if (gain) msg += `<br><small>${SKILL_NAME[T.cat]} is now level ${gain}. Look at you.</small>`;
+  if (gain) msg += `<br><small>${SKILL_NAME[T.cat]} is now level ${gain}. Look at you. Don’t get cocky.</small>`;
   toast(msg, gain ? 3600 : 2600);
   heckle(res);
   G.turn = null; updateHud();
@@ -2254,7 +2330,7 @@ async function wolfCall(run) {
     choice = +(await modal(`<p class="kicker">You’re the Wolf</p><h3>Pick your pack</h3><p>You are ${LIE_NAME[R.balls[0].lie] || 'in the rough'}, ${Math.round(dist(R.balls[0].pos, h.pin))} yd out. Win with a partner for 2 points each, or go alone for 4.</p>${rows}<button class="btn pink" data-val="-1">Go lone wolf</button>`));
   } else {
     choice = npcWolfChoice(wolf, w.idx, R.players, R.balls, h);
-    toast(choice < 0 ? `${esc(wolf.short)} is going lone wolf. Bold.` : `${esc(wolf.short)} is the Wolf and picks ${choice === 0 ? 'you. Don’t let it go to your head' : esc(n(choice))}.`, 3000);
+    toast(choice < 0 ? `${esc(wolf.short)} is going lone wolf. Bold. Stupid, but bold.` : `${esc(wolf.short)} is the Wolf and picks ${choice === 0 ? 'you. Don’t let it go to your head, you lucky sod' : esc(n(choice))}.`, 3000);
     await sleep(G.skip ? 0 : 1500);
   }
   if (G.run !== run) throw ABORT;
@@ -2309,7 +2385,7 @@ async function playHole(run) {
   live(); R.hi++;
 }
 async function playRound(R) {
-  const run = ++G.run; G.R = R; G.xp = {}; chirpQ.length = 0; G.gag = null; G.lastGag = null; G.gagCool = 0; G.gagBag = {}; G.chase = null; G.talking = null; G.talkWin = null; G.bet = null; G.hazCool = 2; G.garyNote = '';
+  const run = ++G.run; G.R = R; G.xp = {}; chirpQ.length = 0; toastQ.length = 0; G.gag = null; G.lastGag = null; G.gagCool = 0; G.gagBag = {}; G.chase = null; G.talking = null; G.talkWin = null; G.bet = null; G.hazCool = 2; G.garyNote = '';
   resizeCanvas(); startLoop();
   try { while (!R.over) await playHole(run); } catch (e) { if (e !== ABORT) throw e; return; }
   stopLoop(); if (G.onEnd) G.onEnd(R, run);
@@ -2412,9 +2488,10 @@ const SFX = {
 // and hands it to the draw loop. Each variant is { dur, sfx: [[seconds, name]], pose, draw(c, k) }, drawn over the course
 // in screen pixels so it looks the same at any camera zoom. k carries: t (seconds in), A (where the ball ended),
 // L (splash point), H (the hole), F (where the golfer stands), u (size scale), gr (golfer's hand and head), g (the gag spec).
-const clampPt = p => ({ x: clamp(p.x, 28, G.cw - 28), y: clamp(p.y, TOP_PAD + 36, G.ch - BOTTOM_PAD + 24) });
-const capY = y => clamp(y, TOP_PAD + 36, G.ch - BOTTOM_PAD - 22);
-const txt = (c, s, x, y, px, col = INK, w = 800) => { c.font = `${w} ${px}px "Bricolage Grotesque", system-ui, sans-serif`; c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); };
+// Everything is kept inside the stage (08-game.js): below the subtitle lane, above the controls.
+const clampPt = p => ({ x: clamp(p.x, 28, G.cw - 28), y: clamp(p.y, STAGE_TOP + 30, stageBottom()) });
+const capY = y => clamp(y, STAGE_TOP + 40, stageBottom() - 46);
+const txt = (c, s, x, y, px, col = INK, w = 800) => { s = tidy(s); c.font = `${w} ${px}px "Bricolage Grotesque", system-ui, sans-serif`; c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); };
 function heart(c, x, y, s, col = '#FF4F8B') { c.beginPath(); c.moveTo(x, y + s * .35); c.bezierCurveTo(x + s, y - s * .4, x + s * .5, y - s * 1.1, x, y - s * .45); c.bezierCurveTo(x - s * .5, y - s * 1.1, x - s, y - s * .4, x, y + s * .35); c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); }
 function duckSprite(c, x, y, u, t, ball) {
   c.save(); c.translate(x, y + Math.sin(t * 8) * 1.5 * u); c.scale(u, u);
@@ -2455,7 +2532,7 @@ const GAGS = {
       rings(c, L.x, L.y, seg(t, 0, .9), u, 2); droplets(c, L.x, L.y, seg(t, 0, .7), u, 8);
       rings(c, x - 6 * u, y, (t * 1.6) % 1, u * .6, 1);
       duckSprite(c, x, y, u * 1.15, t, t > 1);
-      bubble(c, x, y - 40 * u, 'Finders keepers.', seg(t, 1.05, 1.3), u, x + 10 * u, y - 28 * u, 120);
+      bubble(c, x, y - 40 * u, 'Finders keepers, dickhead.', seg(t, 1.05, 1.3), u, x + 10 * u, y - 28 * u, 120);
     } },
     { dur: 2.1, sfx: [[0, 'splash'], [.35, 'pop']], pose: 'slump', draw(c, k) { // a hand holds up the penalty
       const { t, u, L } = k, h = 50 * u * smooth(seg(t, .15, .55)) - 50 * u * smooth(seg(t, 1.6, 1.95)), w = Math.sin(t * 9) * .08;
@@ -2471,7 +2548,7 @@ const GAGS = {
       rings(c, L.x, L.y, seg(t, 0, .9), u, 2); droplets(c, L.x, L.y, seg(t, 0, .7), u, 9);
       for (let i = 0; i < 4; i++) { const q = (t * .8 + i * .27) % 1; ell(c, L.x + Math.sin(q * 9 + i) * 6 * u, L.y - q * 40 * u, 2.4 * u, 2.4 * u, '#dff3ff', INK, 1); }
       if (h > 1) { rrect(c, L.x - 3 * u, L.y - h, 6 * u, h, 2, '#8a929c', INK, 1.8); rrect(c, L.x - 3 * u + (look > 0 ? 0 : -10 * u), L.y - h - 2 * u, 13 * u, 7 * u, 2, '#8a929c', INK, 1.8); ell(c, L.x + look * 8 * u, L.y - h + 1.5 * u, 2.4 * u, 2.4 * u, '#dff6ff', INK, 1.2); }
-      bubble(c, L.x, L.y - 74 * u, '...bold.', seg(t, .95, 1.2) * (1 - seg(t, 1.75, 1.9)), u, L.x, L.y - 56 * u, 90);
+      bubble(c, L.x, L.y - 74 * u, '...fucking bold.', seg(t, .95, 1.2) * (1 - seg(t, 1.75, 1.9)), u, L.x, L.y - 56 * u, 90);
     } },
   ],
   miss_short: [
@@ -2501,7 +2578,7 @@ const GAGS = {
       drawBallBig(c, A0.x, A0.y - 4 * u, 9 * u * s, null, t, 'tired');
       limb(c, A0.x + 9 * u, A0.y, A0.x + 9 * u, A0.y - 30 * u, '#8a6f3c', 2 * u); poly(c, [[A0.x + 9 * u, A0.y - 30 * u], [A0.x + 27 * u + wv, A0.y - 26 * u], [A0.x + 9 * u, A0.y - 20 * u]], '#fff', INK, 1.8);
       for (let i = 0; i < 3; i++) { const q = (t * 1.3 + i * .33) % 1; ell(c, A0.x - 8 * u - i * 3 * u, A0.y - 10 * u - q * 18 * u, 1.8 * u, 2.6 * u, '#bfe6ff', INK, 1); }
-      bubble(c, A0.x, A0.y - 52 * u, 'I tried.', seg(t, .3, .55), u, A0.x, A0.y - 16 * u, 90);
+      bubble(c, A0.x, A0.y - 52 * u, 'I tried. Not hard, but I tried.', seg(t, .3, .55), u, A0.x, A0.y - 16 * u, 90);
     } },
   ],
   miss_long: [
@@ -2512,7 +2589,7 @@ const GAGS = {
       c.strokeStyle = INK; c.lineWidth = 2.2; c.strokeRect(-42.5 * u, -42.5 * u, 85 * u, 85 * u); c.restore();
       if (t > .35) { const q = backOut(seg(t, .35, .65)); rrect(c, A.x - 34 * u, A.y - 12 * u * q, 20 * u, 14 * u * q, 3, '#a9743a', INK, 2); }
       if (t > .3) { const o = { u: u * .55, t, pose: 'shock', look: 'f', id: 'pk1', shirt: '#e6577d' }; drawGolfer(c, A.x - 54 * u, A.y - 4 * u, o); drawGolfer(c, A.x + 54 * u, A.y - 2 * u, { ...o, look: 'm', id: 'pk2', shirt: '#58a6d8', flip: true }); }
-      bubble(c, A.x + 50 * u, A.y - 56 * u, 'OI!', seg(t, .6, .85), u, A.x + 52 * u, A.y - 34 * u, 60);
+      bubble(c, A.x + 50 * u, A.y - 56 * u, 'OI! BOLLOCKS!', seg(t, .6, .85), u, A.x + 52 * u, A.y - 34 * u, 60);
       caption(c, 'LUNCH!', A.x, capY(A.y - 110 * u), seg(t, .5, 2.4), u, '#FF4F8B');
     } },
     { dur: 2.2, sfx: [[.1, 'boing'], [.8, 'moo']], pose: 'shock', draw(c, k) { // bounces off a cow
@@ -2520,7 +2597,7 @@ const GAGS = {
       cowSprite(c, A.x - 44 * u, A.y + 8 * u, u * 1.1, false, hb * u);
       if (t > .25 && t < .7) sparkStar(c, A.x - 12 * u, A.y - 36 * u, 11 * u * (1 - seg(t, .25, .7)), t * 8);
       caption(c, 'BOINK!', A.x, capY(A.y - 90 * u), seg(t, .25, 1.4), u, '#FFD23F');
-      bubble(c, A.x - 40 * u, capY(A.y - 76 * u), 'Moo.', seg(t, .9, 1.15), u, A.x - 28 * u, A.y - 46 * u, 60);
+      bubble(c, A.x - 40 * u, capY(A.y - 76 * u), 'Moo. Piss off.', seg(t, .9, 1.15), u, A.x - 28 * u, A.y - 46 * u, 60);
     } },
   ],
   bunker: [
@@ -2541,7 +2618,7 @@ const GAGS = {
       const { t, u, A } = k, enter = smooth(seg(t, .1, .85)), leave = smooth(seg(t, 1.5, 2.2)), x = A.x + (t < 1.2 ? lerp(170 * u, 30 * u, enter) : lerp(30 * u, -180 * u, leave)), moving = (t > .1 && t < .85) || t > 1.5;
       puffs(c, A.x, A.y, seg(t, 0, .6), u, 8, '#e8d3a2', 8, 20);
       crabSprite(c, x, A.y + 8 * u, u * 1.15, moving ? t : 0, .5 + .5 * Math.sin(t * 8) * (t > .85 && t < 1.5 ? 1 : 0));
-      bubble(c, x, A.y - 44 * u, 'Tourist.', seg(t, .95, 1.2) * (1 - seg(t, 1.45, 1.6)), u, x, A.y - 26 * u, 90);
+      bubble(c, x, A.y - 44 * u, 'Tourist. Wanker.', seg(t, .95, 1.2) * (1 - seg(t, 1.45, 1.6)), u, x, A.y - 26 * u, 90);
     } },
     { dur: 2.9, sfx: [[1.15, 'rake'], [1.55, 'rake'], [1.95, 'rake']], pose: 'shock', draw(c, k) { // Old Tom has just raked that
       const { t, u, A } = k, walk = smooth(seg(t, 0, 1)), tx = A.x - 190 * u + 150 * u * walk, ty = A.y + 10 * u, raking = t > 1.1 && t < 2.3;
@@ -2550,7 +2627,7 @@ const GAGS = {
       if (raking) for (let i = 0; i < 3; i++) { c.strokeStyle = 'rgba(120,92,50,.65)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(A.x - 22 * u, A.y + (8 + i * 4) * u); c.lineTo(A.x - 22 * u + 44 * u * seg(t, 1.1, 2.2), A.y + (8 + i * 4) * u); c.stroke(); }
       limb(c, o.rh.x, o.rh.y, hd.x, hd.y, '#8a6f3c', 2.2 * u); limb(c, hd.x - 10 * u, hd.y, hd.x + 10 * u, hd.y, '#6b7280', 2.6 * u);
       for (let i = -2; i <= 2; i++) limb(c, hd.x + i * 4.5 * u, hd.y, hd.x + i * 4.5 * u, hd.y + 5 * u, '#6b7280', 1.4 * u);
-      bubble(c, o.head.x + 10 * u, o.head.y - 24 * u, 'I raked that this morning.', seg(t, 1.2, 1.45) * (1 - seg(t, 2.6, 2.85)), u, o.head.x, o.head.y - 12 * u, 130);
+      bubble(c, o.head.x + 10 * u, o.head.y - 24 * u, 'I raked that this morning, you vandal.', seg(t, 1.2, 1.45) * (1 - seg(t, 2.6, 2.85)), u, o.head.x, o.head.y - 12 * u, 130);
     } },
   ],
   short: [
@@ -2558,20 +2635,20 @@ const GAGS = {
       const { t, u, A, H } = k, dx = H.x - A.x, dy = H.y - A.y, d = Math.hypot(dx, dy) || 1, ux = d < 8 ? 1 : dx / d, uy = d < 8 ? 0 : dy / d, q = smooth(seg(t, .1, 2.1)), run = 60 * u + d;
       const x = A.x - ux * 60 * u + ux * run * q, y = A.y - uy * 60 * u + uy * run * q + 6 * u;
       snailSprite(c, x, y, u * 1.2, t, ux < 0);
-      caption(c, 'NEVER UP!', A.x, capY(A.y - 96 * u), seg(t, .3, 1.6), u, '#FFD23F');
-      bubble(c, H.x, capY(H.y - 74 * u), 'Beat you to it.', seg(t, 2.1, 2.35), u, H.x, H.y - 30 * u, 100);
+      caption(c, 'NEVER UP, NEVER IN!', A.x, capY(A.y - 96 * u), seg(t, .3, 1.6), u, '#FFD23F');
+      bubble(c, H.x, capY(H.y - 74 * u), 'Beat you to it, tosser.', seg(t, 2.1, 2.35), u, H.x, H.y - 30 * u, 100);
     } },
     { dur: 2.2, sfx: [[.1, 'pop'], [.55, 'raspberry']], pose: 'slump', draw(c, k) { // the hole sticks its tongue out
       const { t, u, A, H } = k, s = backOut(seg(t, .05, .35)), look = { x: clamp((A.x - H.x) / 60, -1, 1), y: clamp((A.y - H.y) / 60, -1, 1) };
       c.save(); c.translate(H.x, H.y - 11 * u); c.scale(s, s); eyesAt(c, 0, 0, look, u, 5.2, true); c.restore();
       if (t > .5) { const w = Math.sin(t * 16) * 2 * u; ell(c, H.x + 2 * u + w, H.y + 7 * u, 4.4 * u, 6 * u, '#ff6b81', INK, 1.8); }
-      bubble(c, H.x, capY(H.y - 74 * u), 'Not even close.', seg(t, .6, .85), u, H.x, H.y - 30 * u, 100);
+      bubble(c, H.x, capY(H.y - 74 * u), 'Not even close, you muppet.', seg(t, .6, .85), u, H.x, H.y - 30 * u, 100);
     } },
     { dur: 2.3, sfx: [[.15, 'slide'], [1.2, 'thud']], pose: 'slump', draw(c, k) { // the ball runs out of puff
       const { t, u, A0 } = k, tip = smooth(seg(t, 1.05, 1.35)) * 1.57, r = 9 * u * backOut(seg(t, 0, .3));
       c.save(); c.translate(A0.x, A0.y - 4 * u); c.rotate(tip); drawBallBig(c, 0, 0, r, null, t, t > 1.15 ? 'dead' : 'tired'); if (tip > 1) { limb(c, -4 * u, r, -7 * u, r + 9 * u, INK, 1.8 * u); limb(c, 4 * u, r, 7 * u, r + 9 * u, INK, 1.8 * u); } c.restore();
       if (t < 1.1) for (let i = 0; i < 3; i++) { const q = (t * 1.6 + i * .33) % 1; ell(c, A0.x + 10 * u + q * 6 * u, A0.y - 12 * u - q * 22 * u, 1.8 * u, 2.6 * u, '#bfe6ff', INK, 1); }
-      bubble(c, A0.x, capY(A0.y - 58 * u), "Can't. Go. On.", seg(t, .35, .6) * (1 - seg(t, 1.9, 2.2)), u, A0.x, A0.y - 18 * u, 100);
+      bubble(c, A0.x, capY(A0.y - 58 * u), 'Can’t. Go. On. Bollocks.', seg(t, .35, .6) * (1 - seg(t, 1.9, 2.2)), u, A0.x, A0.y - 18 * u, 100);
     } },
     { dur: 2.3, sfx: [[.1, 'cricket'], [.9, 'cricket']], pose: 'shrug', draw(c, k) { // tumbleweed
       const { t, u, A } = k, q = seg(t, 0, 2.1), x = lerp(G.cw + 30, -30, q), y = A.y + 16 * u - Math.abs(Math.sin(q * 20)) * 5 * u, r = 12 * u, rot = -q * 26;
@@ -2596,7 +2673,7 @@ const GAGS = {
       else eyesAt(c, 0, 0, { x: Math.cos(ang), y: Math.sin(ang) }, u, 5.2, true);
       c.restore();
       if (t > .9 && t < 1.8) ell(c, H.x + 10 * u, H.y - 20 * u + (t - .9) * 22 * u, 2 * u, 3 * u, '#bfe6ff', INK, 1);
-      bubble(c, H.x, capY(H.y - 76 * u), 'Phew!', seg(t, 1.05, 1.3), u, H.x, H.y - 30 * u, 80);
+      bubble(c, H.x, capY(H.y - 76 * u), 'Phew! Close one, you jammy bastard.', seg(t, 1.05, 1.3), u, H.x, H.y - 30 * u, 80);
     } },
     { dur: 2.4, sfx: [[.1, 'ding'], [1.2, 'ding']], pose: 'shrug', draw(c, k) { // sat-nav
       const { t, u, A } = k, s = backOut(seg(t, .05, .4)), x = A.x, y = capY(A.y - 70 * u);
@@ -2642,7 +2719,7 @@ const LONGPUTT = {
     { dur: 2.7, sfx: [[0, 'ding'], [.25, 'pop'], [.45, 'pop'], [.65, 'pop'], [.9, 'cheer']], pose: 'cheer', draw(c, k) { // sheep judges
       bigPutt(c, k, 'DRAINED!'); const { t, u, H } = k;
       [[-56, .25], [0, .45], [56, .65]].forEach(([dx, at], i) => { const s = backOut(seg(t, at, at + .25)); if (s > 0) sheepSprite(c, H.x + dx * u, capY(H.y + 52 * u), u * s * 1.05, '10', t + i); });
-      bubble(c, H.x, capY(H.y - 112 * u), 'Baa-rilliant.', seg(t, 1, 1.25) * (1 - seg(t, 2.3, 2.6)), u, H.x, H.y - 66 * u, 100);
+      bubble(c, H.x, capY(H.y - 112 * u), 'Baa-rilliant. Absolute baa-stard.', seg(t, 1, 1.25) * (1 - seg(t, 2.3, 2.6)), u, H.x, H.y - 66 * u, 100);
     } },
   ],
   chad: { dur: 2.9, sfx: [[0, 'ding'], [.5, 'rocket']], pose: 'cheer', draw(c, k) { // to the moon
@@ -2661,7 +2738,7 @@ const LONGPUTT = {
     bigPutt(c, k, 'AMEN!'); const { t, u, F, gr } = k, a = Math.min(1, seg(t, 0, .4)) * (1 - seg(t, 2.4, 2.8)) * .42, g = c.createLinearGradient(0, TOP_PAD, 0, F.y);
     g.addColorStop(0, `rgba(255,236,150,${a})`); g.addColorStop(1, `rgba(255,236,150,${a * .15})`); c.fillStyle = g; c.beginPath(); c.moveTo(F.x - 14 * u, TOP_PAD); c.lineTo(F.x + 14 * u, TOP_PAD); c.lineTo(F.x + 46 * u, F.y + 4 * u); c.lineTo(F.x - 46 * u, F.y + 4 * u); c.closePath(); c.fill();
     c.strokeStyle = '#f2b705'; c.lineWidth = 3.4 * u; c.beginPath(); c.ellipse(gr.head.x, gr.head.y - 18 * u + Math.sin(t * 4) * 2 * u, 11 * u, 3.6 * u, 0, 0, TAU); c.stroke();
-    bubble(c, gr.head.x, capY(gr.head.y - 64 * u), 'Hallelujah.', seg(t, .7, .95) * (1 - seg(t, 2.4, 2.7)), u, gr.head.x, gr.head.y - 26 * u, 100);
+    bubble(c, gr.head.x, capY(gr.head.y - 64 * u), 'Hallelujah. Oh, bloody hell.', seg(t, .7, .95) * (1 - seg(t, 2.4, 2.7)), u, gr.head.x, gr.head.y - 26 * u, 100);
   } },
   kev: { dur: 2.6, sfx: [[0, 'airhorn'], [.15, 'cheer']], pose: 'dance', draw(c, k) { // the drop
     bigPutt(c, k, 'BWAAAP!', '#3fe0c5'); const { t, u, F } = k, cols = ['#FF4F8B', '#FFD23F', '#7FC8F8', '#3fe0c5'];
@@ -2672,25 +2749,25 @@ const LONGPUTT = {
     bigPutt(c, k, 'GIMME!'); const { t, u, F, gr } = k, x = F.x + 40 * u, y = capY(F.y - 66 * u), s = backOut(seg(t, .2, .5));
     c.save(); c.translate(x, y); c.scale(s, s); rrect(c, -22 * u, -17 * u, 44 * u, 34 * u, 3, '#fff7d6', INK, 2); txt(c, 'HOLE', 0, -9 * u, 8 * u, INK, 800);
     txt(c, '5', -7 * u, 6 * u, 18 * u, '#555', 900); if (t > 1.1) { c.strokeStyle = '#c8243b'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-14 * u, 6 * u); c.lineTo(0, 6 * u); c.stroke(); txt(c, '3', 10 * u, 6 * u, 18 * u, '#1d6b3a', 900); } c.restore();
-    bubble(c, gr.head.x - 8 * u, capY(gr.head.y - 58 * u), 'Obviously a gimme.', seg(t, .5, .75) * (1 - seg(t, 2.6, 2.9)), u, gr.head.x, gr.head.y - 20 * u, 110);
+    bubble(c, gr.head.x - 8 * u, capY(gr.head.y - 58 * u), 'Obviously a gimme. Next.', seg(t, .5, .75) * (1 - seg(t, 2.6, 2.9)), u, gr.head.x, gr.head.y - 20 * u, 110);
   } },
   tom: { dur: 2.9, sfx: [[0, 'ding']], pose: 'idle', draw(c, k) { // a single tear
     bigPutt(c, k, '...DRAINED.', '#9fb39a'); const { t, u, gr } = k, cx = gr.head.x, cy = gr.head.y - 34 * u, s = backOut(seg(t, .3, .6));
     c.save(); c.translate(cx, cy); c.scale(s, s); for (const [x, y, r] of [[-9, 2, 7], [0, -3, 9], [10, 2, 7]]) ell(c, x * u, y * u, r * u, r * u, '#8d96a3', INK, 1.8); c.restore();
     for (let i = 0; i < 3; i++) { const q = (t * 1.5 + i * .33) % 1; if (s > .9) { c.strokeStyle = '#bfe6ff'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(cx + (i - 1) * 8 * u, cy + 10 * u + q * 20 * u); c.lineTo(cx + (i - 1) * 8 * u, cy + 15 * u + q * 20 * u); c.stroke(); } }
     const q = (t * .6) % 1; if (t > .5) ell(c, gr.head.x + 4 * u, gr.head.y + 2 * u + q * 26 * u, 1.8 * u, 2.8 * u, '#bfe6ff', INK, 1);
-    bubble(c, gr.head.x, capY(gr.head.y - 82 * u), "Don't tell anyone.", seg(t, .8, 1.05) * (1 - seg(t, 2.5, 2.8)), u, gr.head.x, gr.head.y - 42 * u, 110);
+    bubble(c, gr.head.x, capY(gr.head.y - 82 * u), 'Don’t tell anyone. Or I’ll kill you.', seg(t, .8, 1.05) * (1 - seg(t, 2.5, 2.8)), u, gr.head.x, gr.head.y - 42 * u, 110);
   } },
   peggy: { dur: 2.7, sfx: [[0, 'sparkle'], [.3, 'ding']], pose: 'curtsy', draw(c, k) { // a curtsy
     bigPutt(c, k, 'SPLENDID!', '#b48cf2'); const { t, u, gr } = k;
     for (let i = 0; i < 4; i++) sparkStar(c, gr.head.x + Math.cos(t * 2 + i * 1.57) * 26 * u, gr.head.y - 4 * u + Math.sin(t * 2 + i * 1.57) * 12 * u, 5 * u, t * 3 + i, '#fff7d6');
-    bubble(c, gr.head.x, capY(gr.head.y - 56 * u), 'How… adequate.', seg(t, .7, .95) * (1 - seg(t, 2.3, 2.6)), u, gr.head.x, gr.head.y - 20 * u, 100);
+    bubble(c, gr.head.x, capY(gr.head.y - 56 * u), 'How… adequate. Bastard.', seg(t, .7, .95) * (1 - seg(t, 2.3, 2.6)), u, gr.head.x, gr.head.y - 20 * u, 100);
   } },
   margot: { dur: 2.7, sfx: [[0, 'ding'], [.95, 'thud']], pose: 'smug', noClub: true, draw(c, k) { // drops the putter
     bigPutt(c, k, 'AS INTENDED.', '#7FC8F8'); const { t, u, F, gr } = k, a = gr.rh, e = gr.club;
     if (t < .8) { limb(c, a.x, a.y, e.x, e.y, '#c9ccd2', 2 * u); ell(c, e.x, e.y, 5 * u, 2.8 * u, '#4b5563', INK, 1.4); }
     else { const q = t - .8, y = Math.min(F.y - 2 * u, a.y + 260 * u * q * q), b = q > .17 ? Math.abs(Math.sin((q - .17) * 7)) * 5 * u * Math.exp(-(q - .17) * 3) : 0; c.save(); c.translate(a.x + 6 * u, y - b); c.rotate(q * 1.6 > 1.5 ? 1.5 : q * 1.6 + .2); limb(c, 0, 0, 0, 28 * u, '#c9ccd2', 2 * u); ell(c, 0, 30 * u, 5 * u, 2.8 * u, '#4b5563', INK, 1.4); c.restore(); }
-    bubble(c, gr.head.x, capY(gr.head.y - 56 * u), 'As intended.', seg(t, 1.1, 1.35) * (1 - seg(t, 2.3, 2.6)), u, gr.head.x, gr.head.y - 20 * u, 100);
+    bubble(c, gr.head.x, capY(gr.head.y - 56 * u), 'As intended. Obviously. Dickhead.', seg(t, 1.1, 1.35) * (1 - seg(t, 2.3, 2.6)), u, gr.head.x, gr.head.y - 20 * u, 100);
   } },
 };
 
@@ -2715,15 +2792,15 @@ function gagVariant(g, pl) {
   if (!left.length) left = list.map((_, i) => i);
   const i = pick(left); bag[key] = left.filter(x => x !== i); return list[i];
 }
-// A snide subtitle under the HUD. Used by the gags and by the chase, hazard and feud scenes.
+// A snide subtitle in the top lane. Used by the gags and by the chase, hazard and feud scenes.
 function quipBar(c, text, t, t0, u) {
-  const p = seg(t, t0, t0 + .3); if (p <= 0) return;
+  const p = seg(t, t0, t0 + .3); if (p <= 0) return; text = tidy(text);
   c.save(); c.globalAlpha = p; c.font = `800 ${15 * Math.min(1.1, u)}px "Bricolage Grotesque", system-ui, sans-serif`;
-  const lines = wrapText(c, text, G.cw - 64), lh = 19 * Math.min(1.1, u), bw = Math.max(...lines.map(l => c.measureText(l).width)) + 28, bh = lines.length * lh + 14, x = (G.cw - bw) / 2, y = TOP_PAD + 12 - (1 - p) * 8;
+  const lines = wrapText(c, text, G.cw - 64), lh = 19 * Math.min(1.1, u), bw = Math.max(...lines.map(l => c.measureText(l).width)) + 28, bh = lines.length * lh + 14, x = (G.cw - bw) / 2, y = LANE_Y + 2 - (1 - p) * 8;
   c.beginPath(); c.roundRect(x, y, bw, bh, 14); c.fillStyle = 'rgba(12,20,15,.9)'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#FFD23F'; c.stroke();
   c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; lines.forEach((l, i) => c.fillText(l, G.cw / 2, y + 7 + lh * (i + .5))); c.restore();
 }
-function endGag(done) { const g = G.gag; if (g && (!done || g === done)) { G.gag = null; g.done(); } }
+function endGag(done) { const g = G.gag; if (g && (!done || g === done)) { G.gag = null; g.done(); resumeLane(); } }
 // Resolves when the gag has finished (straight away if it doesn't play). opts.npc is true for a rival's shot.
 function playGag(g, res, pl, opts = {}) {
   if (!g || !G.R) return Promise.resolve();
@@ -2731,6 +2808,7 @@ function playGag(g, res, pl, opts = {}) {
   if (mode === 'off' || (opts.npc && G.skip) || G.gag) return Promise.resolve();
   if (!opts.force && !gagRoll(g, opts.npc, mode)) return Promise.resolve();
   const v = opts.variant || gagVariant(g, pl), h = G.R.h, quip = gagQuip(gagKey(g), pl, opts.npc), dur = Math.max(v.dur, quip ? 3 : 0);
+  holdLane();
   return new Promise(done => {
     const gag = G.gag = { g, v, pl, quip, dur, t0: performance.now(), si: 0, done, W: { A: g.id === 'water' && res.splash ? res.splash : g.id === 'ob' ? res.land : res.end, L: res.splash || res.land || res.end, F: res.from, H: h.pin } };
     setTimeout(() => { if (G.gag === gag) endGag(gag); }, dur * 1000 + 1500); // in case the draw loop is asleep
@@ -2742,7 +2820,7 @@ function drawGag(c, now, P) {
   const u = clamp(G.cw / 420, .8, 1.25), A0 = P(g.W.A), A = clampPt(A0), L = clampPt(P(g.W.L)), H0 = P(g.W.H), H = clampPt(H0), F0 = P(g.W.F), away = 84 * u;
   let dx = F0.x - A.x, dy = F0.y - A.y, d = Math.hypot(dx, dy), F = F0;
   if (d < away) { if (d < 1) { dx = -1; dy = .3; d = Math.hypot(dx, dy); } F = { x: A.x + dx / d * away, y: A.y + dy / d * away }; }
-  F = clampPt(F);
+  F = clampPt(F); F.y = Math.max(F.y, STAGE_TOP + 78 * u);
   while (g.si < v.sfx.length && t >= v.sfx[g.si][0]) SFX.play(v.sfx[g.si++][1]);
   const k = { t, p: t / g.dur, dur: g.dur, A, A0, L, H, H0, F, u, g: g.g, pl: g.pl }, pl = g.pl || {};
   k.gr = drawGolfer(c, F.x, F.y, { u: u * 1.05, t, pose: typeof v.pose === 'function' ? v.pose(k) : v.pose || 'idle', look: pl.gender || 'n', id: pl.id, gid: pl.gid, shirt: pl.shirt || pl.color, flip: A.x < F.x, noClub: v.noClub, alpha: seg(t, 0, .18) * (1 - seg(t, g.dur - .3, g.dur)) });
@@ -2754,29 +2832,29 @@ function drawGag(c, now, P) {
 // Each gag also gets a quip: a snide subtitle, written to you for your shots and about the rival for theirs. {n} is the rival's name.
 const QUIPS = {
   water: {
-    you: ['Water hazard. You hazard. Same thing.', 'Nothing says confidence like a swim.', 'The fish say thank you for the donation.', 'Bold line. Straight to the bottom.', 'Technically that is a golf shot. It went somewhere.', 'That ball had a family, you know.'],
-    npc: ['{n} found the water. Hard to miss, to be fair.', '{n} would like a moment to mourn the ball.', 'Glug. Well done, {n}.', '{n} has launched a pond-based swimming programme.', 'Bold of {n} to aim at the wet bit.'] },
+    you: ['Water hazard. You hazard. Same thing.', 'Nothing says confidence like a swim.', 'The fish say thanks for the free ball, you tit.', 'Bold line. Straight to the bottom, like your career.', 'Technically that was a golf shot. It went somewhere. Wet.', 'That ball had a family, you absolute murderer.', 'You’ve fed another one to the pond. It’s getting fat on you.'],
+    npc: ['{n} found the water. Hard to miss, to be fair.', '{n} would like a moment to mourn the ball. Or not. Wanker.', 'Glug. Well done, {n}.', '{n} has launched a pond-based swimming programme.', 'Bold of {n} to aim at the wet bit, the dopey sod.'] },
   miss_short: {
-    you: ['Short. Like your list of excuses.', 'Did you hit the ball or just describe it?', 'That approach had commitment issues.', 'The green is over there. Where you weren’t.', 'A lovely shot. For a different hole.', 'Brave. Hitting it exactly nowhere near.'],
-    npc: ['{n} approached the green. In spirit.', 'Short, {n}. Not that anyone is judging.', '{n} hit it as far as {n} could be bothered.', '{n} is nowhere near it. Impressive consistency.'] },
+    you: ['Short. Like your list of excuses. And your attention span.', 'Did you hit the ball or just describe it?', 'That approach had commitment issues. So do you.', 'The green is over there. Where you weren’t.', 'A lovely shot. For a different hole. In a different life.', 'Brave. Hitting it exactly nowhere near.'],
+    npc: ['{n} approached the green. In spirit.', 'Short, {n}. Not that anyone’s judging. We’re all judging.', '{n} hit it as far as {n} could be arsed.', '{n} is nowhere near it. Impressive consistency.'] },
   miss_long: {
-    you: ['Long. Did the green do something to you?', 'Greens are a target, not a suggestion.', 'Ambitious. Wrong, but ambitious.', 'Too much club. Too much everything.', 'Over the green. Under the standard.'],
+    you: ['Long. Did the green do something to you?', 'Greens are a target, not a suggestion, you pillock.', 'Ambitious. Wrong, but ambitious.', 'Too much club. Too much everything. Too much you.', 'Over the green. Under the standard. Way under.'],
     npc: ['{n} has flown the green and several postcodes.', 'Too much, {n}. Even for {n}.', '{n} aimed at the pin and hit the next county.'] },
   bunker: {
-    you: ['Welcome to the beach. Sunscreen is in the bag.', 'You found the sand. It was waiting.', 'Bunkers: where good rounds go to be raked.', 'The sand says hello. It says it to you every week.', 'Lovely lie. It’s on holiday.'],
-    npc: ['{n} has gone to the beach. No towel.', 'Sand again, {n}? You must really like it.', '{n} has discovered the seaside.', 'Bunker for {n}. Shocked? Nobody’s shocked.'] },
+    you: ['Welcome to the beach. Sunscreen’s in the bag. So are your balls. Both useless.', 'You found the sand. It’s been waiting for you, you thick bastard.', 'Bunkers: where good rounds go to be raked.', 'The sand says hello. It says it to you every week.', 'Lovely lie. It’s on holiday. Unlike your swing.'],
+    npc: ['{n} has gone to the beach. No towel.', 'Sand again, {n}? You must really like it.', '{n} has discovered the seaside, the clumsy git.', 'Bunker for {n}. Shocked? Nobody’s shocked.'] },
   short: {
-    you: ['Never up, never in. Always never up.', 'That putt took a nap halfway.', 'Did you want to roll it, or just look at the hole?', 'Roll it, don’t whisper at it.', 'Inspiring effort. Terrible result.'],
-    npc: ['{n} is short. The hole remains undefeated.', '{n}’s putt ran out of ambition.', 'It stopped, {n}. We hope it’s okay.'] },
+    you: ['Never up, never in. Always never up.', 'That putt took a nap halfway. Like you in a pub.', 'Did you want to roll it, or just look at the hole?', 'Roll it, don’t whisper at it, you feeble sod.', 'Inspiring effort. Shite result.'],
+    npc: ['{n} is short. The hole remains undefeated.', '{n}’s putt ran out of ambition.', 'It stopped, {n}. We hope it’s okay. We hope you’re not.'] },
   past: {
-    you: ['Way past. The hole didn’t want it anyway.', 'That wasn’t a putt. That was a goodbye.', 'The hole had its mouth open and you still missed.', 'Putting is also about the stopping part.', 'Gone. Like your handicap’s hopes.'],
-    npc: ['{n} has putted it to the next hole.', 'Brilliant power, {n}. Zero direction.', '{n} wasn’t after a tap-in anyway.'] },
+    you: ['Way past. The hole didn’t want it anyway.', 'That wasn’t a putt. That was a goodbye.', 'The hole had its mouth open and you still missed. Typical.', 'Putting is also about the stopping part, you muppet.', 'Gone. Like your handicap’s hopes.'],
+    npc: ['{n} has putted it to the next hole.', 'Brilliant power, {n}. Zero direction.', '{n} wasn’t after a tap-in anyway, the show-off.'] },
   longdrive: {
-    you: ['Big hitter. Compensating for something?', 'Distance noted. Accuracy still pending.', 'Hit it hard, found a fairway. Statistically impossible.', 'Is that your first good shot? Savour it.', 'That went a long way. Try not to look so surprised.'],
-    npc: ['{n} hit it miles. Don’t tell {n}. It’ll go to their head.', 'Fine shot, {n}. Don’t get used to it.', '{n} found a fairway and, bizarrely, some distance.'] },
+    you: ['Big hitter. Compensating for something?', 'Distance noted. Accuracy still pending. Probably forever.', 'Hit it hard, found a fairway. Statistically impossible.', 'Is that your first good shot? Savour it, you won’t get another.', 'That went a long way. Try not to look so surprised, you jammy sod.'],
+    npc: ['{n} hit it miles. Don’t tell {n}. It’ll go to their stupid head.', 'Fine shot, {n}. Don’t get used to it.', '{n} found a fairway and, bizarrely, some distance.'] },
   longputt: {
-    you: ['A long putt, and a fluke. Probably.', 'Did you aim that? Don’t answer.', 'Take the credit. Nobody saw you panic.', 'Well, lucky. Enjoy it. You’ve earned nothing.', 'That should not have gone in. It did anyway.'],
-    npc: ['{n} drained a long one. Try to look surprised.', 'A lucky putt from {n}. We’re delighted. Mostly.', '{n} will never shut up about that.'] },
+    you: ['A long putt, and a fluke. Definitely a fluke.', 'Did you aim that? Don’t answer. We know you didn’t.', 'Take the credit. Nobody saw you panic.', 'Well, lucky. Enjoy it. You’ve earned fuck all.', 'That should not have gone in. It did anyway. Lucky bastard.'],
+    npc: ['{n} drained a long one. Try to look surprised.', 'A lucky putt from {n}. We’re delighted. Mostly.', '{n} will never shut up about that. Not ever.'] },
 };
 // A quip that isn't the same as the last one for that gag.
 function gagQuip(key, pl, npc) {
@@ -2792,7 +2870,7 @@ GAGS.water.push(
     const { t, u, L } = k, q = seg(t, .4, .95), x = lerp(L.x - 140 * u, L.x, q), y = lerp(L.y - 80 * u, L.y, q) - 40 * u * Math.sin(q * Math.PI);
     rings(c, L.x, L.y, seg(t, 0, .9), u, 3); droplets(c, L.x, L.y, seg(t, 0, .8), u, 10);
     if (t > .35) ring(c, x, y, u, q * 9); if (t > .95) rings(c, L.x, L.y, seg(t, .95, 1.5), u, 2);
-    bubble(c, L.x, capY(L.y - 70 * u), 'Sorry. The ball’s a goner.', seg(t, 1.2, 1.45), u, L.x, L.y - 20 * u, 120);
+    bubble(c, L.x, capY(L.y - 70 * u), 'Sorry. The ball’s fucked.', seg(t, 1.2, 1.45), u, L.x, L.y - 20 * u, 120);
     caption(c, 'TOO LATE!', L.x, capY(L.y - 128 * u), seg(t, .5, 2.4), u, '#7FC8F8');
   } },
   { dur: 2.5, sfx: [[0, 'splash'], [.3, 'sparkle'], [1.6, 'pop']], pose: 'slump', draw(c, k) { // something circles
@@ -2800,7 +2878,7 @@ GAGS.water.push(
     rings(c, L.x, L.y, seg(t, 0, .9), u, 3); droplets(c, L.x, L.y, seg(t, 0, .7), u, 9);
     if (s > 0) { c.save(); c.translate(fx, fy); c.scale(u * s, u * s * (Math.cos(a) < 0 ? .9 : 1)); poly(c, [[-9, 0], [0, -24], [10, 0]], '#8a929c', INK, 2); c.restore(); rings(c, fx, fy + 2 * u, (t * 2) % 1, u * .5, 1); }
     if (t > 1.6) for (let i = 0; i < 4; i++) { const q = seg(t, 1.6, 2.4); ell(c, L.x + Math.sin(i * 2) * 8 * u, L.y - q * 40 * u - i * 5 * u, 2.4 * u, 2.4 * u, '#dff3ff', INK, 1); }
-    bubble(c, L.x, capY(L.y - 72 * u), 'Tastes like Titleist.', seg(t, 1.7, 1.95), u, L.x, L.y - 20 * u, 110);
+    bubble(c, L.x, capY(L.y - 72 * u), 'Tastes like Titleist. And shame.', seg(t, 1.7, 1.95), u, L.x, L.y - 20 * u, 110);
     caption(c, 'JAWS.', L.x, capY(L.y - 130 * u), seg(t, .4, 2.5), u, '#FF4F8B');
   } },
 );
@@ -2812,14 +2890,14 @@ GAGS.miss_short.push(
     c.strokeStyle = '#f2b705'; c.lineWidth = 6 * u; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(A.x + ux * len, A.y + uy * len); c.stroke();
     c.strokeStyle = INK; c.lineWidth = 1.6; for (let s = 12 * u; s < len; s += 12 * u) { c.beginPath(); c.moveTo(A.x + ux * s - uy * 3 * u, A.y + uy * s + ux * 3 * u); c.lineTo(A.x + ux * s + uy * 3 * u, A.y + uy * s - ux * 3 * u); c.stroke(); }
     rrect(c, A.x + ux * len - 5 * u, A.y + uy * len - 7 * u, 10 * u, 14 * u, 2, '#c8243b', INK, 1.8);
-    bubble(c, A.x, capY(A.y - 62 * u), 'Short by… quite a lot.', seg(t, 1.2, 1.45), u, A.x, A.y - 14 * u, 110);
+    bubble(c, A.x, capY(A.y - 62 * u), 'Short by… fuck-loads.', seg(t, 1.2, 1.45), u, A.x, A.y - 14 * u, 110);
     caption(c, 'TOO FAR TO MEASURE', A.x, capY(A.y - 116 * u), seg(t, .5, 2.4), u, '#FFD23F', 24);
   } },
   { dur: 2.5, sfx: [[.1, 'thud'], [.3, 'pop'], [1.6, 'trombone']], pose: 'slump', draw(c, k) { // gone but not forgotten
     const { t, u, A } = k, s = backOut(seg(t, .1, .5)); puffs(c, A.x, A.y + 4 * u, seg(t, 0, .8), u, 8, '#e6d8b0', 9, 18);
     c.save(); c.translate(A.x, A.y + 10 * u); c.scale(s * u, s * u); c.beginPath(); c.moveTo(-17, 0); c.lineTo(-17, -36); c.arc(0, -36, 17, Math.PI, 0); c.lineTo(17, 0); c.closePath(); c.fillStyle = '#bfc5cc'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke();
     txt(c, 'R.I.P.', 0, -40, 11, '#4b5563', 900); txt(c, 'APPROACH', 0, -26, 6.4, '#4b5563', 800); for (const [x, col] of [[-22, '#ff4f8b'], [-14, '#ffd23f'], [20, '#ff4f8b']]) { limb(c, x, 0, x, -9, '#3a8a46', 1.6); ell(c, x, -11, 3.4, 3.4, col, INK, 1.2); } c.restore();
-    bubble(c, A.x + 40 * u, capY(A.y - 78 * u), 'He had so much to give.', seg(t, 1.1, 1.35), u, A.x + 12 * u, A.y - 42 * u, 100);
+    bubble(c, A.x + 40 * u, capY(A.y - 78 * u), 'He had so much to give. Now he’s dead.', seg(t, 1.1, 1.35), u, A.x + 12 * u, A.y - 42 * u, 100);
   } },
 );
 GAGS.miss_long.push(
@@ -2837,8 +2915,8 @@ GAGS.miss_long.push(
     sc.forEach(([dx, pose, look, shirt], i) => { const s = backOut(seg(t, .1 + i * .15, .5 + i * .15)); if (s > 0) { drawGolfer(c, A.x + dx * u, A.y + 22 * u + Math.sin(t * 5 + i) * 1.5 * u, { u: u * .6 * s, t: t + i, pose, look, id: 'sr' + i, shirt, flip: dx > 0, noClub: true }); } });
     const mx = A.x + 8 * u, my = A.y + 6 * u; c.strokeStyle = INK; c.lineWidth = 3 * u; c.beginPath(); c.arc(mx, my, 11 * u, 0, TAU); c.stroke(); limb(c, mx + 8 * u, my + 8 * u, mx + 20 * u, my + 20 * u, '#8a6f3c', 3.4 * u);
     if (t > 1.5) { const s = backOut(seg(t, 1.5, 1.8)); c.save(); c.translate(A.x + 2 * u, A.y + 14 * u); c.scale(s, s); limb(c, 0, 0, 0, -9 * u, '#f4f4ec', 3 * u); ell(c, 0, -11 * u, 8 * u, 5 * u, '#e0453a', INK, 1.8); c.restore(); }
-    bubble(c, A.x, capY(A.y - 62 * u), t < 1.5 ? 'Is this it?' : '…That’s a mushroom.', seg(t, .6, .85), u, A.x, A.y - 14 * u, 110);
-    caption(c, 'LOST BALL', A.x, capY(A.y - 118 * u), seg(t, .3, 2.7), u, '#FF4F8B');
+    bubble(c, A.x, capY(A.y - 62 * u), t < 1.5 ? 'Is this it?' : '…That’s a fucking mushroom.', seg(t, .6, .85), u, A.x, A.y - 14 * u, 110);
+    caption(c, 'LOST BALL. FUCK.', A.x, capY(A.y - 118 * u), seg(t, .3, 2.7), u, '#FF4F8B');
   } },
 );
 GAGS.bunker.push(
@@ -2848,14 +2926,14 @@ GAGS.bunker.push(
     for (const tx of [-30, 18]) { rrect(c, tx - 4, -46, 20, 46, 2, '#e8d3a2', INK, 2.2); for (const bx of [0, 7, 14]) rrect(c, tx - 4 + bx - 1, -53, 7, 8, 1, '#e8d3a2', INK, 1.8); }
     rrect(c, -9, -17, 18, 17, 8, '#9a7a3c', INK, 1.8); c.restore();
     if (f > 0) { c.save(); c.translate(A.x + 51 * u, A.y - 48 * u * s); c.scale(f, f); limb(c, 0, 0, 0, -20 * u, '#8a6f3c', 2 * u); poly(c, [[0, -20 * u], [18 * u + Math.sin(t * 9) * 2 * u, -15 * u], [0, -10 * u]], '#e0453a', INK, 1.8); c.restore(); }
-    bubble(c, A.x - 20 * u, capY(A.y - 84 * u), 'Brutalist. I like it.', seg(t, 1.2, 1.45), u, A.x + 10 * u, A.y - 30 * u, 100);
+    bubble(c, A.x - 20 * u, capY(A.y - 84 * u), 'Brutalist. Shit, but brutalist.', seg(t, 1.2, 1.45), u, A.x + 10 * u, A.y - 30 * u, 100);
     caption(c, 'SANDCASTLE', A.x, capY(A.y - 130 * u), seg(t, .6, 2.6), u, '#FFD23F', 28);
   } },
   { dur: 2.7, sfx: [[0, 'sand'], [1.2, 'pop'], [1.5, 'raspberry']], pose: 'shock', draw(c, k) { // somebody was here first
     const { t, u, A } = k, s = backOut(seg(t, .1, .5)), up = seg(t, 1.2, 1.5); puffs(c, A.x, A.y, seg(t, 0, .7), u, 8, '#e8d3a2', 9, 20);
     c.save(); c.translate(A.x - 36 * u, A.y + 10 * u); c.scale(u * s, u * s); c.fillStyle = '#e0453a'; c.fillRect(-34, -4, 68, 18); for (let i = 0; i < 6; i++) { c.fillStyle = '#fff'; c.fillRect(-34 + i * 13, -4, 6.5, 18); } c.strokeStyle = INK; c.lineWidth = 2.2; c.strokeRect(-34, -4, 68, 18);
     ell(c, 6, -6, 22, 9, '#f2c9a0', INK, 2.2); ell(c, -22, -12 - up * 6, 9, 9, '#f2c9a0', INK, 2.2); rrect(c, -29, -16 - up * 6, 14, 5, 2, '#222', INK, 1.4); if (t < 1.2) for (let i = 0; i < 3; i++) { const q = (t * .9 + i * .33) % 1; ctxZ(c, -12 + i * 6, -26 - q * 22, 1 - q, 8 + i * 2); } c.restore();
-    bubble(c, A.x - 36 * u, capY(A.y - 74 * u), 'Do you MIND? I was here first.', seg(t, 1.45, 1.7), u, A.x - 40 * u, A.y - 20 * u, 120);
+    bubble(c, A.x - 36 * u, capY(A.y - 74 * u), 'Do you MIND? I was here first, you inconsiderate prick.', seg(t, 1.45, 1.7), u, A.x - 40 * u, A.y - 20 * u, 120);
   } },
 );
 function ctxZ(c, x, y, a, s) { c.save(); c.globalAlpha = a; txt(c, 'z', x, y, s, '#fff', 900); c.restore(); }
@@ -2866,15 +2944,15 @@ GAGS.short.push(
     c.save(); c.translate(H.x, H.y - 11 * u); c.scale(s, s); c.strokeStyle = INK; c.lineWidth = 2.4; c.lineCap = 'round';
     if (!wake) for (const dx of [-5.7, 5.7]) { c.beginPath(); c.moveTo((dx - 4) * u, 0); c.quadraticCurveTo(dx * u, 4 * u, (dx + 4) * u, 0); c.stroke(); } else eyesAt(c, 0, 0, { x: 0, y: 0 }, u, 5.2, true); c.restore();
     if (!wake) for (let i = 0; i < 3; i++) { const q = (t * .7 + i * .33) % 1; ctxZ(c, H.x + 14 * u + q * 14 * u, H.y - 22 * u - q * 38 * u, 1 - q, 14 + i * 4); }
-    bubble(c, H.x, capY(H.y - 76 * u), wake ? 'Oh. You’re here.' : 'Wake me when it arrives.', seg(t, .5, .75), u, H.x, H.y - 30 * u, 110);
+    bubble(c, H.x, capY(H.y - 76 * u), wake ? 'Oh. You’re here.' : 'Wake me when it arrives, slowcoach.', seg(t, .5, .75), u, H.x, H.y - 30 * u, 110);
     caption(c, 'ZZZ.', H.x, capY(H.y - 126 * u), seg(t, .4, 2.5), u, '#7FC8F8');
   } },
   { dur: 2.5, sfx: [[.1, 'ding'], [1.9, 'screech']], pose: 'slump', draw(c, k) { // slow play
     const { t, u, A } = k, s = backOut(seg(t, .05, .4)), cx = A.x, cy = capY(A.y - 78 * u);
     c.save(); c.translate(cx, cy); c.scale(s * u, s * u); rrect(c, -4, -36, 8, 8, 2, '#8a929c', INK, 1.8); ell(c, 0, 0, 24, 24, '#fff', INK, 3); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; limb(c, Math.cos(a) * 19, Math.sin(a) * 19, Math.cos(a) * 22, Math.sin(a) * 22, INK, 1.4); }
     c.strokeStyle = '#c8243b'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(t * 9 - 1.57) * 18, Math.sin(t * 9 - 1.57) * 18); c.stroke(); ell(c, 0, 0, 3, 3, INK, null); c.restore();
-    caption(c, 'SLOW PLAY', A.x, capY(cy + 52 * u), seg(t, .5, 2.5), u, '#FFD23F', 26);
-    bubble(c, A.x, capY(A.y - 20 * u), 'We’re on the clock.', seg(t, 1.2, 1.45), u, A.x, A.y - 8 * u, 100);
+    caption(c, 'MOVE YOUR ARSE', A.x, capY(cy + 52 * u), seg(t, .5, 2.5), u, '#FFD23F', 26);
+    bubble(c, A.x, capY(A.y - 20 * u), 'We’re on the clock. Get a move on, arsehole.', seg(t, 1.2, 1.45), u, A.x, A.y - 8 * u, 100);
   } },
 );
 GAGS.past.push(
@@ -2882,29 +2960,29 @@ GAGS.past.push(
     const { t, u, H } = k, s = backOut(seg(t, .1, .5)), sw = Math.sin(t * 7) * .06 * (1 - seg(t, .5, 1.6));
     c.save(); c.translate(H.x + 34 * u, H.y + 8 * u); c.scale(s * u, s * u); limb(c, 0, 0, 0, -44, '#8a6f3c', 3); c.save(); c.translate(0, -34); c.rotate(sw);
     rrect(c, -34, -4, 68, 38, 4, '#fff7d6', INK, 2.4); txt(c, 'SORRY', 0, 6, 10, '#c8243b', 900); txt(c, 'WE’RE', 0, 17, 9, INK, 800); txt(c, 'CLOSED', 0, 28, 10, '#c8243b', 900); c.restore(); c.restore();
-    bubble(c, H.x, capY(H.y - 70 * u), 'Come back tomorrow.', seg(t, .8, 1.05), u, H.x, H.y - 24 * u, 110);
+    bubble(c, H.x, capY(H.y - 70 * u), 'Come back tomorrow. Or never.', seg(t, .8, 1.05), u, H.x, H.y - 24 * u, 110);
   } },
   { dur: 2.5, sfx: [[.1, 'whoosh'], [1.9, 'boing']], pose: 'shrug', draw(c, k) { // off on holiday
     const { t, u, A0 } = k, walk = seg(t, .8, 2.4), x = A0.x + walk * 150 * u * (A0.x < G.cw / 2 ? 1 : -1), s = backOut(seg(t, 0, .3));
     drawBallBig(c, x, A0.y - 4 * u, 9 * u * s, null, t, walk > 0 ? 'smug' : 'oh');
     if (walk > 0) { const dir = A0.x < G.cw / 2 ? 1 : -1, st = Math.sin(t * 14) * 3 * u; limb(c, x - 3 * u, A0.y + 5 * u, x - 3 * u + st, A0.y + 13 * u, INK, 1.8 * u); limb(c, x + 3 * u, A0.y + 5 * u, x + 3 * u - st, A0.y + 13 * u, INK, 1.8 * u); rrect(c, x + dir * 14 * u - 6 * u, A0.y + 2 * u, 12 * u, 11 * u, 2, '#c8243b', INK, 1.6); }
-    bubble(c, x, capY(A0.y - 56 * u), 'I’m off to Spain.', seg(t, .3, .55), u, x, A0.y - 16 * u, 100);
-    caption(c, 'BYE!', A0.x, capY(A0.y - 108 * u), seg(t, .6, 2.5), u, '#FF4F8B');
+    bubble(c, x, capY(A0.y - 56 * u), 'I’m off to Spain. Later, losers.', seg(t, .3, .55), u, x, A0.y - 16 * u, 100);
+    caption(c, 'BYE, LOSER!', A0.x, capY(A0.y - 108 * u), seg(t, .6, 2.5), u, '#FF4F8B');
   } },
 );
 GAGS.longdrive.push(
   { dur: 2.6, sfx: [[.2, 'whoosh'], [1.1, 'sparkle']], pose: 'smug', draw(c, k) { // an astronaut waves
-    const { t, u, A, g } = k, ax = clamp(A.x, 90 * u, G.cw - 90 * u), ay = TOP_PAD + 82 * u + Math.sin(t * 2) * 6 * u, s = backOut(seg(t, .2, .6)); for (let i = 0; i < 6; i++) sparkStar(c, ax + Math.sin(i * 4) * 110 * u, ay + Math.cos(i * 3) * 38 * u, (2.5 + Math.sin(t * 5 + i)) * u, i, '#fff');
+    const { t, u, A, g } = k, ax = clamp(A.x, 90 * u, G.cw - 90 * u), ay = STAGE_TOP + 44 * u + Math.sin(t * 2) * 6 * u, s = backOut(seg(t, .2, .6)); for (let i = 0; i < 6; i++) sparkStar(c, ax + Math.sin(i * 4) * 110 * u, ay + Math.cos(i * 3) * 38 * u, (2.5 + Math.sin(t * 5 + i)) * u, i, '#fff');
     c.save(); c.translate(ax, ay); c.scale(s * u, s * u); c.rotate(Math.sin(t * 1.5) * .12); rrect(c, -12, -4, 24, 28, 8, '#f4f4ec', INK, 2.2); ell(c, 0, -14, 14, 14, '#f4f4ec', INK, 2.2); ell(c, 2, -14, 9, 8, '#1c4a6e', INK, 1.6); ell(c, 4, -16, 2.4, 2, '#9fe0ff', null);
     limb(c, 12, 2, 24 + Math.sin(t * 8) * 4, -10 - Math.sin(t * 8) * 6, '#f4f4ec', 6); limb(c, -12, 2, -20, 12, '#f4f4ec', 6); limb(c, -5, 24, -8, 38, '#f4f4ec', 6); limb(c, 5, 24, 8, 38, '#f4f4ec', 6); c.restore();
-    bubble(c, ax, capY(ay + 78 * u), 'Houston, it’s a golf ball.', seg(t, .8, 1.05), u, ax, ay + 40 * u, 120);
+    bubble(c, ax, capY(ay + 78 * u), 'Houston, it’s just a bloody golf ball.', seg(t, .8, 1.05), u, ax, ay + 40 * u, 120);
     caption(c, `${g.yd} YD`, A.x, capY(A.y - 56 * u), seg(t, .3, 2.6), u, '#7FC8F8', 28);
   } },
   { dur: 2.5, sfx: [[.1, 'whoosh'], [.7, 'ding']], pose: 'smug', draw(c, k) { // the ruler comes out
     const { t, u, A, F } = k, p = smooth(seg(t, .1, .9)), dx = A.x - F.x, dy = A.y - F.y, d = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
     c.save(); c.translate(F.x, F.y + 10 * u); c.rotate(ang); const len = d * p; rrect(c, 0, -7 * u, Math.max(1, len), 14 * u, 2, '#f2b705', INK, 2); c.strokeStyle = INK; c.lineWidth = 1.5; for (let s = 10 * u, i = 0; s < len; s += 10 * u, i++) { c.beginPath(); c.moveTo(s, -7 * u); c.lineTo(s, (i % 5 === 4 ? 0 : -2) * u); c.stroke(); } c.restore();
     caption(c, 'COMPENSATING?', A.x, capY(A.y - 70 * u), seg(t, .7, 2.5), u, '#FF4F8B', 28);
-    bubble(c, F.x, capY(F.y - 70 * u), `${k.g.yd} yd. We checked.`, seg(t, 1.1, 1.35), u, F.x, F.y - 30 * u, 100);
+    bubble(c, F.x, capY(F.y - 70 * u), `${k.g.yd} yd. We checked. Compensating much?`, seg(t, 1.1, 1.35), u, F.x, F.y - 30 * u, 100);
   } },
 );
 GAGS.miss_short.push();
@@ -2912,7 +2990,7 @@ LONGPUTT._.push(
   { dur: 2.7, sfx: [[0, 'ding'], [.3, 'pop'], [.5, 'pop'], [.7, 'pop'], [1.2, 'raspberry']], pose: 'cheer', draw(c, k) { // the judges are not sold
     bigPutt(c, k, 'DRAINED?'); const { t, u, H } = k;
     [[-56, .3, '6'], [0, .5, '2'], [56, .7, '10']].forEach(([dx, at, card], i) => { const s = backOut(seg(t, at, at + .25)); if (s > 0) sheepSprite(c, H.x + dx * u, capY(H.y + 52 * u), u * s * 1.05, card, t + i); });
-    bubble(c, H.x, capY(H.y - 112 * u), 'Tough crowd. And a bit biased.', seg(t, 1.1, 1.35) * (1 - seg(t, 2.3, 2.6)), u, H.x, H.y - 66 * u, 120);
+    bubble(c, H.x, capY(H.y - 112 * u), 'Tough crowd. And a bit biased. And drunk.', seg(t, 1.1, 1.35) * (1 - seg(t, 2.3, 2.6)), u, H.x, H.y - 66 * u, 120);
   } },
   { dur: 2.7, sfx: [[0, 'ding'], [.5, 'thud'], [.6, 'cheer']], pose: 'cheer', draw(c, k) { // an official ruling
     bigPutt(c, k, 'DRAINED!'); const { t, u, H } = k, p = backOut(seg(t, .45, .7)), s = 1 + (1 - p) * 2.4;
@@ -2925,18 +3003,18 @@ LONGPUTT._.push(
 // Same shape as every other gag (see 08b-gags.js). For 'ob' the ball's resting place k.A and splash point k.L are both where it left
 // the course. 'ob_glitter' is the spin-glitter version. 'ace' always plays (unless animations are off): k.A and k.H are the hole.
 Object.assign(GAG_BASE, { ob: 1, ace: 1 });
-// Captions sit lower than the other gags' so the subtitle bar along the top of the screen never covers them.
-const capZ = y => capY(Math.max(y, TOP_PAD + 96));
+// The subtitle has its own lane above the stage now, so captions need no special treatment.
+const capZ = capY;
 Object.assign(QUIPS, {
   ob: {
-    you: ['Out of bounds. Even the ball wanted to leave.', 'That is not where the course is.', 'You found the one place with no fairway. Impressive.', 'Stroke and distance. Mostly distance.', 'The ball has left the chat.', 'Technically that was a very long putt for double bogey.'],
-    npc: ['{n} is out of bounds. Gravity was not consulted.', '{n} has hit it into the next postcode.', 'Stroke and distance for {n}. Mostly distance.', '{n} aimed at the course and missed it entirely.'] },
+    you: ['Out of bounds. Even the ball wanted to leave you.', 'That is not where the course is, you absolute donkey.', 'You found the one place with no fairway. Impressive.', 'Stroke and distance. Mostly distance. Mostly shame.', 'The ball has left the chat. And your life.', 'Technically that was a very long putt for double bogey.'],
+    npc: ['{n} is out of bounds. Gravity was not consulted.', '{n} has hit it into the next postcode.', 'Stroke and distance for {n}. Mostly distance.', '{n} aimed at the course and missed it entirely. Wanker.'] },
   ob_glitter: {
-    you: ['It was a beautiful shot, right up until the part where it left.', 'Spin glitter: the expensive way to lose a ball.', 'Sparkly. Fast. Gone. Like your last relationship.', 'The glitter has a mind of its own, and it is not a good one.', 'Very festive. Zero strokes saved.'],
-    npc: ['{n} has glittered a ball into the next county.'] },
+    you: ['It was a beautiful shot, right up until the part where it left.', 'Spin glitter: the expensive way to lose a ball.', 'Sparkly. Fast. Gone. Like your last relationship.', 'The glitter has a mind of its own, and it’s a prick.', 'Very festive. Zero strokes saved. Shit.'],
+    npc: ['{n} has glittered a ball into the next county.', '{n} glittered it out of bounds. Sparkling work, you tit.'] },
   ace: {
-    you: ['A hole in one. Statistically a fluke, emotionally a miracle.', 'You will mention this at every dinner for the rest of your life.', 'Did you plan that? Don’t answer. Somebody will believe you.', 'Hole in one. Please try not to be unbearable about it.', 'One shot. One hole. One very smug golfer.'],
-    npc: ['{n} has holed it in one. {n} will not shut up about it.', 'A hole in one for {n}. The rest of us are fine. Honestly. Fine.', '{n} got an ace, and everybody else got a long walk.', 'Lucky, {n}. You are buying the drinks.'] },
+    you: ['A hole in one. Statistically a fluke, emotionally a miracle.', 'You will mention this at every dinner for the rest of your life.', 'Did you plan that? Don’t answer. Somebody will believe you.', 'Hole in one. Please try not to be an unbearable arse about it.', 'One shot. One hole. One very smug golfer.'],
+    npc: ['{n} has holed it in one. {n} will not shut up about it.', 'A hole in one for {n}. The rest of us are fine. Honestly. Fucking fine.', '{n} got an ace, and everybody else got a long walk.', 'Lucky, {n}. You are buying the drinks.'] },
 });
 
 const stakeOB = (c, x, y, u) => { rrect(c, x - 2.4 * u, y - 30 * u, 4.8 * u, 30 * u, 1.5, '#f4f4ec', INK, 1.8); rrect(c, x - 2.4 * u, y - 30 * u, 4.8 * u, 7 * u, 1.2, '#e0453a', INK, 1.4); };
@@ -2984,13 +3062,13 @@ GAGS.ob = [
   { dur: 2.6, sfx: [[0, 'thud'], [.35, 'pop'], [1.3, 'raspberry']], pose: 'shock', draw(c, k) { // a garden gnome keeps it
     const { t, u, L } = k, s = backOut(seg(t, .15, .55)); stakeOB(c, L.x - 42 * u, L.y + 8 * u, u); stakeOB(c, L.x + 42 * u, L.y + 8 * u, u);
     puffs(c, L.x, L.y, seg(t, 0, .6), u, 7, '#cfe0b8', 8, 18); if (s > 0) gnomeSprite(c, L.x, L.y + 10 * u, u * 1.15 * s, t, t > .4);
-    bubble(c, L.x, capY(L.y - 76 * u), 'Lovely. Finders keepers.', seg(t, 1, 1.25) * (1 - seg(t, 2.3, 2.55)), u, L.x + 14 * u, L.y - 40 * u, 110);
+    bubble(c, L.x, capY(L.y - 76 * u), 'Lovely. Finders keepers, tosser.', seg(t, 1, 1.25) * (1 - seg(t, 2.3, 2.55)), u, L.x + 14 * u, L.y - 40 * u, 110);
     caption(c, 'OUT OF BOUNDS', L.x, capZ(L.y - 118 * u), seg(t, .2, 2.6), u, '#FF4F8B', 26);
   } },
   { dur: 2.9, sfx: [[0, 'thud'], [.55, 'honk'], [1.5, 'honk']], pose: 'shock', draw(c, k) { // it hitches a lift on a bus
     const { t, u, L } = k, y = capY(L.y + 30 * u), x = lerp(-70 * u, G.cw + 90 * u, smooth(seg(t, 0, 2.7)));
     busSprite(c, x, y, u * 1.05); if (t > .45) { const b = Math.abs(Math.sin(t * 11)) * 4 * u; ell(c, x - 8 * u, y - 59 * u - b, 5 * u, 5 * u, '#fff', INK, 1.6); if (t < .75) sparkStar(c, x - 8 * u, y - 62 * u, 9 * u * (1 - seg(t, .45, .75)), t * 9); }
-    bubble(c, x, capY(y - 78 * u), 'Next stop: anywhere but here.', seg(t, 1, 1.25) * (1 - seg(t, 2.5, 2.8)), u, x - 8 * u, y - 62 * u, 130);
+    bubble(c, x, capY(y - 78 * u), 'Next stop: anywhere but here. Bye, loser.', seg(t, 1, 1.25) * (1 - seg(t, 2.5, 2.8)), u, x - 8 * u, y - 62 * u, 130);
     caption(c, 'HITCHHIKER', L.x, capZ(L.y - 96 * u), seg(t, .3, 2.9), u, '#FFD23F');
   } },
   { dur: 2.7, sfx: [[0, 'thud'], [.6, 'whistle'], [.85, 'whistle']], pose: 'slump', draw(c, k) { // the marshal waves the red flag
@@ -2998,7 +3076,7 @@ GAGS.ob = [
     stakeOB(c, L.x, L.y + 8 * u, u * 1.2);
     if (s > 0) { const o = drawGolfer(c, mx, my, { u: u * .95 * s, t, pose: 'rage', look: 'm', id: 'marshal', shirt: '#e8c32a', noClub: true, flip: dir > 0 }); const fx = o.rh.x, fy = o.rh.y;
       limb(c, fx, fy, fx, fy - 46 * u, '#8a6f3c', 2.4 * u); poly(c, [[fx, fy - 46 * u], [fx + dir * -28 * u, fy - 40 * u + Math.sin(t * 14) * 4 * u], [fx, fy - 32 * u]], '#e0453a', INK, 2); }
-    bubble(c, mx, capY(my - 84 * u), 'Stroke and distance. Off you pop.', seg(t, .9, 1.15) * (1 - seg(t, 2.4, 2.7)), u, mx, my - 56 * u, 130);
+    bubble(c, mx, capY(my - 84 * u), 'Stroke and distance. Off you pop. Prat.', seg(t, .9, 1.15) * (1 - seg(t, 2.4, 2.7)), u, mx, my - 56 * u, 130);
     caption(c, 'OUT OF BOUNDS', L.x, capZ(L.y - 84 * u), seg(t, .2, 2.7), u, '#FF4F8B', 26);
   } },
   { dur: 2.6, sfx: [[0, 'thud'], [.6, 'quack'], [1.2, 'whoosh']], pose: 'shrug', draw(c, k) { // a seagull makes off with it
@@ -3006,7 +3084,7 @@ GAGS.ob = [
     const x = carry ? L.x + (-dir) * 0 + dir * 260 * u * leave : L.x - dir * lerp(170, 0, arrive) * u, y = (carry ? L.y - 14 * u - 190 * u * leave : lerp(L.y - 140 * u, L.y - 14 * u, arrive));
     stakeOB(c, L.x, L.y + 8 * u, u); if (!carry) ell(c, L.x, L.y, 4.6 * u, 4.6 * u, '#fff', INK, 1.6);
     gullSprite(c, x, y, u * 1.3, t, carry, dir < 0);
-    bubble(c, L.x, capY(L.y - 90 * u), 'Mine now.', seg(t, .8, 1.05) * (1 - seg(t, 2.1, 2.4)), u, x, y - 10 * u, 90);
+    bubble(c, L.x, capY(L.y - 90 * u), 'Mine now, you muppet.', seg(t, .8, 1.05) * (1 - seg(t, 2.1, 2.4)), u, x, y - 10 * u, 90);
     caption(c, 'BIRDIE!', L.x, capZ(L.y - 130 * u), seg(t, .9, 2.6), u, '#7FC8F8');
   } },
   { dur: 2.5, sfx: [[0, 'thud'], [.5, 'pop'], [1.2, 'sadwhoosh']], pose: 'slump', draw(c, k) { // the ball legs it
@@ -3014,7 +3092,7 @@ GAGS.ob = [
     stakeOB(c, L.x, L.y + 8 * u, u); const r = 9 * u * backOut(seg(t, .1, .45));
     if (t > .6) { limb(c, x - 3 * u, y + r - 2 * u, x - 3 * u + w, y + r + 10 * u, '#f4f4ec', 2.2 * u); limb(c, x + 3 * u, y + r - 2 * u, x + 3 * u - w, y + r + 10 * u, '#f4f4ec', 2.2 * u); }
     drawBallBig(c, x, y, r, null, t, 'oh');
-    bubble(c, x, capY(y - 36 * u), 'Free at last!', seg(t, .7, .95) * (1 - seg(t, 2.1, 2.4)), u, x, y - 12 * u, 90);
+    bubble(c, x, capY(y - 36 * u), 'Free at last! Fuck you all!', seg(t, .7, .95) * (1 - seg(t, 2.1, 2.4)), u, x, y - 12 * u, 90);
     caption(c, 'RUNAWAY BALL', L.x, capZ(L.y - 100 * u), seg(t, .3, 2.5), u, '#FFD23F', 28);
   } },
 ];
@@ -3023,7 +3101,7 @@ GAGS.ob_glitter = [
     const { t, u, L } = k, q = seg(t, .1, 2.2), r = mulberry32(21); stakeOB(c, L.x, L.y + 8 * u, u);
     for (let i = 0; i < 34; i++) { const a = r() * TAU, v = (30 + r() * 120) * u, px = L.x + Math.cos(a) * v * q, py = L.y + Math.sin(a) * v * q * .7 + 90 * u * q * q * r(); c.globalAlpha = 1 - q * q; sparkStar(c, px, py, (2 + r() * 4) * u, a + q * 6, GLIT_PAL[i % 5]); } c.globalAlpha = 1;
     ell(c, L.x, L.y, 5 * u * (1 - seg(t, 0, .35)), 5 * u * (1 - seg(t, 0, .35)), '#fff', INK, 1.6);
-    bubble(c, k.F.x, capY(k.F.y - 62 * u), 'It was going SO well.', seg(t, .9, 1.15) * (1 - seg(t, 2.4, 2.65)), u, k.F.x, k.F.y - 30 * u, 110);
+    bubble(c, k.F.x, capY(k.F.y - 62 * u), 'It was going SO well. Fuck.', seg(t, .9, 1.15) * (1 - seg(t, 2.4, 2.65)), u, k.F.x, k.F.y - 30 * u, 110);
     caption(c, 'GLITTER HAPPENS', L.x, capZ(L.y - 100 * u), seg(t, .2, 2.7), u, '#B48CF2', 26);
   } },
   { dur: 2.8, sfx: [[0, 'sparkle'], [.6, 'boing'], [1.4, 'whoosh']], pose: 'shrug', draw(c, k) { // a unicorn trots off with it
@@ -3031,14 +3109,14 @@ GAGS.ob_glitter = [
     stakeOB(c, L.x, L.y + 8 * u, u); unicornSprite(c, x, y, u * 1.2, t, dir < 0);
     if (t > .8) ell(c, x + dir * 31 * u * 1.2, y - 64 * u, 4 * u, 4 * u, '#fff', INK, 1.5);
     for (let i = 0; i < 6; i++) { const q = (t * 1.2 + i * .17) % 1; c.globalAlpha = 1 - q; sparkStar(c, x - dir * (20 + q * 60) * u, y - (24 + Math.sin(i * 2.3) * 14) * u, (2 + 3 * (1 - q)) * u, q * 8 + i, GLIT_PAL[i % 5]); } c.globalAlpha = 1;
-    bubble(c, x, capY(y - 100 * u), 'Sparkle is not a flight plan.', seg(t, .9, 1.15) * (1 - seg(t, 2.4, 2.7)), u, x, y - 66 * u, 120);
+    bubble(c, x, capY(y - 100 * u), 'Sparkle is not a flight plan, you glittery twat.', seg(t, .9, 1.15) * (1 - seg(t, 2.4, 2.7)), u, x, y - 66 * u, 120);
     caption(c, 'OUT OF BOUNDS', L.x, capZ(L.y - 100 * u), seg(t, .2, 2.8), u, '#FF4F8B', 26);
   } },
 ];
 
 // ---------- the ace ----------
-// The pin is often right at the top of the screen, under the subtitle bar. Scenes with props sit a bit lower, so nothing hides behind it.
-const aceAnchor = k => ({ x: k.H.x, y: Math.max(k.H.y, TOP_PAD + 235 * k.u) });
+// The pin is often right at the top of the screen. Scenes with props sit a bit lower, so there is room above for the caption and bubble.
+const aceAnchor = k => ({ x: k.H.x, y: Math.max(k.H.y, STAGE_TOP + 150 * k.u) });
 function aceBase(c, k, text) {
   const { t, u, H } = k; rings(c, H.x, H.y, seg(t, 0, .7), u, 3, '255,210,63'); confetti(c, H.x, H.y, seg(t, .15, 2.6), u, 36);
   caption(c, text, H.x, capZ(H.y - 150 * u), seg(t, .2, k.dur), u, '#FFD23F', 34);
@@ -3047,22 +3125,22 @@ GAGS.ace = [
   { dur: 3.6, sfx: [[0, 'ding'], [.15, 'cheer'], [.5, 'firework'], [1.2, 'firework'], [1.9, 'airhorn']], pose: 'cheer', draw(c, k) { // fireworks
     aceBase(c, k, 'HOLE IN ONE!'); const { t, u, H } = k;
     [[0, -96, .3], [-64, -124, .75], [66, -116, 1.15], [-22, -150, 1.6]].forEach(([dx, dy, at], n) => {
-      const q = seg(t, at, at + 1.1); if (q <= 0 || q >= 1) return; const cx = H.x + dx * u, cy = Math.max(TOP_PAD + 40, H.y + dy * u);
+      const q = seg(t, at, at + 1.1); if (q <= 0 || q >= 1) return; const cx = H.x + dx * u, cy = Math.max(STAGE_TOP + 20, H.y + dy * u);
       for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, rr = q * 44 * u; c.globalAlpha = 1 - q; ell(c, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr + q * q * 18 * u, 2.8 * u, 2.8 * u, GLIT_PAL[(i + n) % 5], null); } c.globalAlpha = 1;
     });
-    bubble(c, k.F.x, capY(k.F.y - 62 * u), 'DID YOU SEE THAT?! DID YOU?!', seg(t, .8, 1.05) * (1 - seg(t, 3.2, 3.5)), u, k.F.x, k.F.y - 30 * u, 120);
+    bubble(c, k.F.x, capY(k.F.y - 62 * u), 'DID YOU SEE THAT?! DID YOU, YOU BASTARDS?!', seg(t, .8, 1.05) * (1 - seg(t, 3.2, 3.5)), u, k.F.x, k.F.y - 30 * u, 120);
   } },
   { dur: 3.5, sfx: [[0, 'ding'], [.3, 'pop'], [.55, 'pop'], [.8, 'pop'], [1, 'cheer'], [1.6, 'sparkle']], pose: 'cheer', draw(c, k) { // sheep judges and a trophy
     aceBase(c, k, 'ACE!'); const { t, u } = k, H = aceAnchor(k), rise = smooth(seg(t, .3, 1.1));
     trophySprite(c, H.x, H.y - 4 * u - 36 * u * rise, u * 1.15 * Math.max(.01, rise), t);
     [[-62, .5], [-22, .7], [22, .9], [62, 1.1]].forEach(([dx, at], i) => { const s = backOut(seg(t, at, at + .25)); if (s > 0) sheepSprite(c, H.x + dx * u, H.y + 62 * u, u * s, '10', t + i); });
-    bubble(c, H.x, H.y - 118 * u, 'Baa-rilliant. Tens across the board.', seg(t, 1.3, 1.55) * (1 - seg(t, 3, 3.3)), u, H.x, H.y - 70 * u, 130);
+    bubble(c, H.x, H.y - 118 * u, 'Baa-rilliant. Tens across the board. Jammy git.', seg(t, 1.3, 1.55) * (1 - seg(t, 3, 3.3)), u, H.x, H.y - 70 * u, 130);
   } },
   { dur: 3.6, sfx: [[0, 'ding'], [.2, 'cheer'], [1.2, 'kerching'], [1.8, 'airhorn']], pose: 'cheer', draw(c, k) { // the bar sends the bill
     aceBase(c, k, 'YOU’RE BUYING'); const { t, u } = k, H = aceAnchor(k), dir = H.x < G.cw / 2 ? 1 : -1, bx = lerp(H.x + dir * 260 * u, H.x + dir * 70 * u, smooth(seg(t, .3, 1.1))), by = H.y + 36 * u;
     const o = drawGolfer(c, bx, by, { u: u * .95, t, pose: 'smug', look: 'm', id: 'barman', shirt: '#f4f4ec', noClub: true, flip: dir > 0 }), tx = o.rh.x - dir * 14 * u, ty = o.rh.y - 4 * u;
     rrect(c, tx - 34 * u, ty, 68 * u, 5 * u, 2, '#8a929c', INK, 1.8); for (let i = 0; i < 4; i++) pintSprite(c, tx - 24 * u + i * 16 * u, ty, u);
-    bubble(c, bx, by - 90 * u, 'That’s a round. For everyone. In the car park too.', seg(t, 1.2, 1.45) * (1 - seg(t, 3.1, 3.4)), u, bx, by - 56 * u, 140);
+    bubble(c, bx, by - 90 * u, 'That’s a round. For everyone. In the car park too. Cheers, big spender.', seg(t, 1.2, 1.45) * (1 - seg(t, 3.1, 3.4)), u, bx, by - 56 * u, 140);
   } },
 ];
 
@@ -3126,20 +3204,20 @@ const CHASES = {
     else if (s >= 1) { c.save(); c.translate(bx + 58 * u, gy - 8 * u); c.rotate(.4); limb(c, -15 * u, 0, 15 * u, 0, '#c9ccd2', 2 * u); ell(c, 16 * u, 0, 5 * u, 2.8 * u, '#4b5563', INK, 1.4); c.restore(); dazed(c, cg.head, u, t); }
     caption(c, 'TRIPPED!', bx, capY(gy - 130 * u), seg(t, tt + .1, tt + 1.3), u, '#7FC8F8');
     caption(c, 'FOR NOW…', W / 2, capY(gy - 175 * u), seg(t, 3, 4.2), u, '#FF4F8B', 30);
-    bubble(c, clamp(cg.head.x, 60 * u, W - 60 * u), capY(cg.head.y - 40 * u), 'Ow.', seg(t, tt + 1.3, tt + 1.55) * (1 - seg(t, 3.9, 4.2)), u, cg.head.x, cg.head.y - 12 * u, 60);
+    bubble(c, clamp(cg.head.x, 60 * u, W - 60 * u), capY(cg.head.y - 40 * u), 'Ow. My arse.', seg(t, tt + 1.3, tt + 1.55) * (1 - seg(t, 3.9, 4.2)), u, cg.head.x, cg.head.y - 12 * u, 60);
     if (t < tt) bubble(c, cxp, gy - 100 * u, g.line, seg(t, .3, .5) * (1 - seg(t, 1.4, 1.65)), u * .95, cxp, gy - 72 * u, 150);
   } },
 };
 const CHASE_QUIPS = {
-  across: ['Run, you. Run like the club is chasing you. It is.', 'Cardio. Finally. Somebody had to.', '{n} had a point. Several, in fact, all on the end of a club.', 'Fast walking was never going to cut it.'],
-  circle: ['Round and round. Very dignified.', 'The wheel of consequences. It turns.', 'Lovely. A little aerobics with your golf.', 'Nobody ever said the circle of life was fun.'],
-  trip: ['Gravity: 1. Rake: 1. Dignity: 0.', '{n} should have looked where they were going. Typical.', 'The rake was there the whole time, {n}.', 'You got away. This time.'],
+  across: ['Run, you coward. Run like a club’s chasing you. It is.', 'Cardio. Finally. Your arteries thank {n}.', '{n} had a point. Several, in fact, all on the end of a club.', 'You talk a good game. Can you run one?', 'Move your arse, it’s coming.'],
+  circle: ['Round and round. Like a dog chasing its own arse.', 'The wheel of consequences. It turns. And it hits.', 'Lovely. A little aerobics, a little assault.', 'You’re running in circles. So is your handicap.'],
+  trip: ['Gravity: 1. Rake: 1. {n}’s dignity: 0.', '{n} should have looked where they were going, the clumsy twat.', 'The rake was there the whole time, {n}. Dozy sod.', 'You got away. This time. Run, you lucky bastard.'],
 };
-function endChase() { const g = G.chase; if (g) { G.chase = null; g.done(); } }
+function endChase() { const g = G.chase; if (g) { G.chase = null; g.done(); resumeLane(); } }
 // Plays an overlay scene (a chase, a hazard or a feud) and resolves when it ends. ctx is merged into the scene's g.
 function playScene(kind, ctx = {}) {
-  clearTimeout(chirpTimer); chirpTimer = 0; chirpQ.length = 0; $('chirp').classList.remove('show');
   const def = SCENES[kind] || CHASES[kind];
+  holdLane();
   return new Promise(done => {
     const g = G.chase = { kind, me: G.R.players[0], t0: performance.now(), si: 0, done, ...ctx };
     setTimeout(() => { if (G.chase === g) endChase(); }, def.dur * 1000 + 1500);
@@ -3201,8 +3279,8 @@ const SCENES = {
     const hon = t > 1.3 && t < 2.7 ? Math.abs(Math.sin(t * 9)) : 0, face = t > 2.7;
     gooseSprite(c, gx, gy, u * 1.15, t, !face, hon * 12 + (t > 1.3 ? 8 : 0), hon);
     caption(c, 'HONK!', W * .56, capY(gy - 120 * u), seg(t, 1.3, 2.6), u, '#FFD23F');
-    bubble(c, W * .56, capY(gy - 88 * u), 'HONK.', seg(t, 1.4, 1.6) * (1 - seg(t, 2.4, 2.6)), u, W * .56, gy - 60 * u, 60);
-    bubble(c, my, capY(gy - 120 * u), 'It’s looking at me.', seg(t, .6, .85) * (1 - seg(t, 2.2, 2.4)), u, my, gy - 90 * u, 100);
+    bubble(c, W * .56, capY(gy - 88 * u), 'HONK. FUCK OFF.', seg(t, 1.4, 1.6) * (1 - seg(t, 2.4, 2.6)), u, W * .56, gy - 60 * u, 60);
+    bubble(c, my, capY(gy - 120 * u), 'It’s looking at me. It’s fucking LOOKING at me.', seg(t, .6, .85) * (1 - seg(t, 2.2, 2.4)), u, my, gy - 90 * u, 100);
   } },
   buggy: { dur: 3.9, sfx: [[.2, 'whoosh'], [.9, 'airhorn'], [1.9, 'screech']], draw(c, k) {
     const { t, u, W, gy, g } = k, bx = lerp(-130 * u, W + 140 * u, seg(t, .3, 2.5)), my = W * .3;
@@ -3211,8 +3289,8 @@ const SCENES = {
     chaseSprite(c, g.me, my, gy + hop, u, t, t < .9 ? 'idle' : 'shock');
     buggySprite(c, bx, gy + 6 * u, u * 1.2, t, false);
     caption(c, 'RUNAWAY BUGGY', W / 2, capY(gy - 205 * u), seg(t, .5, 3.6), u, '#FF4F8B', 26);
-    bubble(c, bx, capY(gy - 100 * u), 'Driver: nobody.', seg(t, .5, .75) * (1 - seg(t, 1.3, 1.5)), u, bx, gy - 66 * u, 90);
-    bubble(c, my, capY(gy - 110 * u), 'WHO’S DRIVING THAT?!', seg(t, 1.6, 1.85) * (1 - seg(t, 3.1, 3.4)), u, my, gy - 80 * u, 110);
+    bubble(c, bx, capY(gy - 100 * u), 'Driver: nobody. Cheers, health and safety.', seg(t, .5, .75) * (1 - seg(t, 1.3, 1.5)), u, bx, gy - 66 * u, 90);
+    bubble(c, my, capY(gy - 110 * u), 'WHO THE FUCK’S DRIVING THAT?!', seg(t, 1.6, 1.85) * (1 - seg(t, 3.1, 3.4)), u, my, gy - 80 * u, 110);
   } },
   sprinklers: { dur: 4, sfx: [[.1, 'splash'], [1.3, 'splash'], [2.5, 'splash']], draw(c, k) {
     const { t, u, W, gy, g } = k, heads = [.2, .5, .8], wet = seg(t, .5, 2.8);
@@ -3222,7 +3300,7 @@ const SCENES = {
     chaseSprite(c, g.me, W * .5, gy, u, t, t < 1 ? 'idle' : 'shock');
     for (let j = 0; j < 8; j++) { const q = (t * 1.6 + j / 8) % 1; ell(c, W * .5 + Math.sin(j * 3) * 20 * u, gy - 90 * u + q * 90 * u, 2 * u, 3 * u, '#bfe6ff', INK, 1); }
     caption(c, 'SOGGY!', W * .5, capY(gy - 205 * u), seg(t, .8, 4), u, '#7FC8F8');
-    bubble(c, W * .5, capY(gy - 120 * u), 'The greens are slow now.', seg(t, 1.6, 1.85), u, W * .5, gy - 90 * u, 110);
+    bubble(c, W * .5, capY(gy - 120 * u), 'Soaked. Slow greens. Cheers, sprinklers.', seg(t, 1.6, 1.85), u, W * .5, gy - 90 * u, 110);
   } },
   gust: { dur: 3.6, sfx: [[0, 'whoosh'], [.7, 'whoosh'], [1.4, 'whoosh']], draw(c, k) {
     const { t, u, W, gy, g } = k, gu = seg(t, .2, 2.8);
@@ -3234,7 +3312,7 @@ const SCENES = {
     const hq = seg(t, 1, 2.6), hx = hg.head.x + hq * (W - hg.head.x + 60), hy = hg.head.y - 14 * u - Math.sin(hq * 3) * 40 * u * hq;
     c.save(); c.translate(hx, hy); c.rotate(hq * 10); ell(c, 0, 4 * u, 12 * u, 4 * u, '#e8d3a2', INK, 1.8); ell(c, 0, -2 * u, 8 * u, 6 * u, '#e8d3a2', INK, 1.8); c.restore();
     caption(c, 'GUST!', W * .5, capY(gy - 150 * u), seg(t, .2, 3.6), u, '#7FC8F8');
-    bubble(c, mx, capY(gy - 118 * u), 'My hat!', seg(t, 1.2, 1.45) * (1 - seg(t, 2.8, 3)), u, mx, gy - 90 * u, 70);
+    bubble(c, mx, capY(gy - 118 * u), 'My fucking hat!', seg(t, 1.2, 1.45) * (1 - seg(t, 2.8, 3)), u, mx, gy - 90 * u, 70);
     if (g.wind) txt(c, `Wind now ${g.wind} mph`, W / 2, capY(gy + 30 * u), 15 * u, '#fff', 800);
   } },
   dog: { dur: 4.6, sfx: [[.3, 'whoosh'], [1.15, 'pop'], [2.2, 'whoosh'], [3.1, 'pop']], draw(c, k) {
@@ -3246,7 +3324,7 @@ const SCENES = {
     dogSprite(c, dx, gy + 4 * u, u * 1.2, t, t > 2.4 && t < 3.1 ? true : fl ? false : false, t > 1.15 && t < 3.1, t > 3.1 ? .2 : 1);
     chaseSprite(c, g.me, W * .18, gy, u, t, t < 1.3 ? 'idle' : t < 3.1 ? 'shock' : 'shrug', { flip: false });
     caption(c, 'FETCH!', W / 2, capY(gy - 120 * u), seg(t, 1.2, 3.4), u, '#FFD23F');
-    bubble(c, W * .18, capY(gy - 112 * u), t < 3.1 ? 'Hey! That’s MINE!' : (g.moved ? 'Good boy. Kind of.' : 'He just dropped it.'), seg(t, 1.4, 1.65), u, W * .18, gy - 84 * u, 120);
+    bubble(c, W * .18, capY(gy - 112 * u), t < 3.1 ? 'Oi! That’s MY ball, you furry bastard!' : (g.moved ? 'Good boy. Furry little shit.' : 'Dropped it. Useless mutt.'), seg(t, 1.4, 1.65), u, W * .18, gy - 84 * u, 120);
   } },
   speaker: { dur: 4.2, sfx: [[.2, 'airhorn'], [.9, 'thud'], [1.5, 'thud'], [2.1, 'thud'], [2.7, 'thud']], draw(c, k) {
     const { t, u, W, gy, g } = k, sh = (Math.sin(t * 40) * 2.4 * seg(t, .2, 3.6)) * u;
@@ -3255,8 +3333,8 @@ const SCENES = {
     for (let i = 0; i < 5; i++) { const q = (t * .8 + i * .2) % 1; c.globalAlpha = 1 - q; txt(c, i & 1 ? '♫' : '♪', W * .5 + (i - 2) * 30 * u + Math.sin(q * 6 + i) * 10 * u, gy - 70 * u - q * 70 * u, 22 * u, ['#FF4F8B', '#FFD23F', '#7FC8F8', '#3fe0c5', '#fff'][i], 900); } c.globalAlpha = 1;
     chaseSprite(c, g.kev, W * .8, gy, u, t, 'dance', { flip: true }); chaseSprite(c, g.me, W * .2, gy, u, t, 'shock'); c.restore();
     caption(c, 'BASS DROP!', W * .5, capY(gy - 150 * u), seg(t, .3, 4.2), u, '#3fe0c5');
-    bubble(c, W * .8, capY(gy - 110 * u), 'You’re welcome!', seg(t, 1.2, 1.45) * (1 - seg(t, 3.5, 3.8)), u, W * .8, gy - 80 * u, 90);
-    bubble(c, W * .2, capY(gy - 110 * u), 'I can’t HEAR my swing!', seg(t, 2, 2.25) * (1 - seg(t, 3.5, 3.8)), u, W * .2, gy - 80 * u, 110);
+    bubble(c, W * .8, capY(gy - 110 * u), 'You’re welcome, wankers!', seg(t, 1.2, 1.45) * (1 - seg(t, 3.5, 3.8)), u, W * .8, gy - 80 * u, 90);
+    bubble(c, W * .2, capY(gy - 110 * u), 'I can’t HEAR my fucking swing!', seg(t, 2, 2.25) * (1 - seg(t, 3.5, 3.8)), u, W * .2, gy - 80 * u, 110);
   } },
   feud: { dur: 8.6, sfx: [[.4, 'whoosh']], draw(c, k) {
     const { t, u, W, gy, g } = k, a = g.a, b = g.b, ax = W * .24, bx = W * .76, lines = g.talk, T0 = .7, STEP = 1.5, idx = Math.min(lines.length, Math.floor((t - T0) / STEP) + 1), done = t > T0 + STEP * lines.length;
@@ -3277,10 +3355,10 @@ async function maybeSpat(run) {
   const pair = rollSpat(R, feuds, k); if (!pair) return;
   const r = applySpat(R, pair, feuds); if (G.hooks.feudsChanged) G.hooks.feudsChanged();
   const a = R.players.find(p => p.id === pair[0]), b = R.players.find(p => p.id === pair[1]), talk = pick(FEUD_TALK[feudKey(...pair)]);
-  const winLine = pick(['Won that one.', 'Not my fault you can’t take it.', 'And stay down.', 'I could do this all day.']);
+  const winLine = pick(SPAT_WINS);
   if (G.hooks.fx && G.hooks.fx() === 'off') { talk.slice(0, 2).forEach(([id, line]) => chirp(R.players.find(p => p.id === id), line)); }
   else { await playScene('feud', { a, b, talk: talk.map(([id, s]) => [id, s]), winner: r.winner, loser: r.loser, heat: r.heat, end: pick(SPAT_ENDS), winLine }); if (G.run !== run) throw ABORT; }
-  toast(`${esc(r.winner.short)} won that argument. ${esc(r.loser.short)} is seething, and it will show in their golf.`, 3600);
+  toast(`${esc(r.winner.short)} won that argument. ${esc(r.loser.short)} is fuming, and it will show in their golf.`, 3600);
 }
 // A rival has a go at their sworn enemy when that enemy messes up.
 function feudJab(pl) {
@@ -3297,18 +3375,18 @@ async function maybeHazard(ball, run) {
   if (!id) return; G.hazCool = 4;
   const ctx = { quip: pick(HAZARD_QUIPS[id]), kev: R.players.find(p => p.id === 'kev') };
   let note = '';
-  if (id === 'goose') { me.spooked = 1; note = 'The goose has put you off. Your next swing will be wobblier.'; }
-  else if (id === 'buggy' || id === 'speaker') { me.jitter = 1; note = id === 'buggy' ? 'Your heart is racing. The meter will be too.' : 'The bass is rattling the meter. It will run fast.'; }
-  else if (id === 'sprinklers') { R.wet = true; note = 'Greens are soaked for this hole. Putts will run slow, and the preview line is lying.'; }
-  else if (id === 'gust') { const mph = Math.round(clamp(R.wind.mph + 3 + Math.random() * 6, 3, 24)), ang = Math.random() * TAU; R.wind = { x: Math.cos(ang) * mph, y: Math.sin(ang) * mph, mph, ang }; ctx.wind = mph; setWindBox(ball.lie === 'green'); note = `The wind has swung round to ${mph} mph. Check the arrow.`; }
-  else if (id === 'dog') { const p = dogDrop(h, ball); if (p) { ball.pos = p; ctx.moved = true; } note = p ? 'The dog dropped your ball somewhere else. Maybe better, maybe worse.' : 'The dog changed its mind and dropped it right back.'; }
+  if (id === 'goose') { me.spooked = 1; note = 'The goose has put you off. Your next swing will be wobblier, you big wet shirt.'; }
+  else if (id === 'buggy' || id === 'speaker') { me.jitter = 1; note = id === 'buggy' ? 'You’ve nearly shat yourself. The meter will be racing too.' : 'The bass is rattling your head. The meter will run fast.'; }
+  else if (id === 'sprinklers') { R.wet = true; note = 'Greens are soaked for this hole. Putts will run slow, and the preview line is a liar.'; }
+  else if (id === 'gust') { const mph = Math.round(clamp(R.wind.mph + 3 + Math.random() * 6, 3, 24)), ang = Math.random() * TAU; R.wind = { x: Math.cos(ang) * mph, y: Math.sin(ang) * mph, mph, ang }; ctx.wind = mph; setWindBox(ball.lie === 'green'); note = `The wind’s swung round to ${mph} mph. Check the arrow, you sheep.`; }
+  else if (id === 'dog') { const p = dogDrop(h, ball); if (p) { ball.pos = p; ctx.moved = true; } note = p ? 'The dog dropped your ball somewhere else. Maybe better, maybe worse. Dogs don’t care.' : 'The dog changed its mind and dropped it right back. Cheeky little bastard.'; }
   await playScene(id, ctx); if (G.run !== run) throw ABORT;
   toast(note, 3600); setWindBox(ball.lie === 'green');
 }
 // What is currently making your next shot worse, for the shot panel.
 function shotNotes() {
   const me = G.R.players[0], n = [];
-  if (me.shaken > 0) n.push('Rattled. Your swing is shaky.'); if (me.spooked) n.push('Spooked by the goose.'); if (me.jitter) n.push('The meter is running fast.'); if (G.R.wet && G.turn && G.turn.cat === 'putt') n.push('Soaked greens. Hit it harder.');
+  if (me.shaken > 0) n.push('Rattled. Your swing is shaky, you snivelling wreck.'); if (me.spooked) n.push('Spooked by a bloody goose.'); if (me.jitter) n.push('The meter is running fast.'); if (G.R.wet && G.turn && G.turn.cat === 'putt') n.push('Soaked greens. Hit it harder, you wet lettuce.');
   const T = G.turn; if (T && me.glitter && (T.cat === 'drive' || T.cat === 'approach')) n.push('Glitter ball: a fifth further, but it may swerve out of bounds.'); if (T && T.laser) n.push('Laser on. Aim is set to the best line.'); if (T && T.cat === 'drive' && me.gear && me.gear.driver) n.push('Gunpowder driver loaded.');
   return n.length ? `<br><small>${n.join(' ')}</small>` : '';
 }
@@ -3330,7 +3408,7 @@ async function chooseMove(pl, swinging) {
     const dis = (m.swing && !swinging) || (m.id === 'bribe' && cashNow() < BRIBE);
     return `<button class="btn" data-val="${m.id}" ${dis ? 'disabled' : ''}>${esc(m.id === 'bribe' ? `Slip them ${money(BRIBE)}` : m.name)} <span class="note">${esc(m.id === 'cough' && !swinging ? 'Only while they’re lining up a shot.' : m.id === 'bribe' && cashNow() < BRIBE ? `You need ${money(BRIBE)}.` : m.note)}</span></button>`;
   }).join('');
-  return modal(`<p class="kicker">${esc(pl.name)} is ${TEMPER[temperOf(pl)].toLowerCase()}</p><h3>What are you going to say?</h3>${rows}<button class="btn" data-val="">Be the bigger person</button>`);
+  return modal(`<p class="kicker">${esc(pl.name)} is ${TEMPER[temperOf(pl)].toLowerCase()}</p><h3>Go on. Say it.</h3>${rows}<button class="btn" data-val="">Bottle it</button>`);
 }
 async function onTalk() {
   if (G.chase || G.talking) return;
@@ -3340,7 +3418,7 @@ async function onTalk() {
     let pl = win;
     if (!pl) {
       const rows = G.R.players.map((q, i) => q.human ? '' : `<button class="btn" data-val="${i}">${esc(q.name)} <span class="note">${TEMPER[temperOf(q)]}</span></button>`).join('');
-      const v = +(await modal(`<p class="kicker">Gamesmanship</p><h3>Who gets it?</h3><p>Rattled rivals play worse. Push anyone too far and they come after you.</p>${rows}<button class="btn" data-val="-1">Be the bigger person</button>`));
+      const v = +(await modal(`<p class="kicker">Gamesmanship</p><h3>Who’s getting it?</h3><p>Wind them up and they play like shit. Push them too far and they come at you with a club.</p>${rows}<button class="btn" data-val="-1">Bottle it</button>`));
       if (!(v > 0) || G.turn !== T || T.mode !== 'aim') return; pl = G.R.players[v];
     }
     const mv = await chooseMove(pl, !!win); if (!mv) return;
@@ -3349,9 +3427,9 @@ async function onTalk() {
   updateTalk();
 }
 const MOVE_TOAST = {
-  tilt: (s, t) => `${s} is ${t}. Their next shot will pay for it.`, fired: s => `${s} loves it. That has fired them up.`, praised: (s, t) => `${s} can’t tell if that was an insult. It was. They’re ${t}.`,
-  sees: s => `${s} saw through it. Now they’re suspicious of you.`, careless: s => `${s} has dropped their guard. Their next shot will be sloppy.`, flinch: s => `${s} flinched. Their shot will wobble.`,
-  glare: s => `${s} glares at you. That did not help.`, refused: s => `${s} refuses, and takes offence.`, bribed: (s, t, c) => `${money(c)} well spent. ${s} will be “unlucky” on this one.`, crossed: s => `${s} took the money and is now playing out of their skin. Oops.`,
+  tilt: (s, t) => `${s} is ${t}. Their next shot is going to be a disaster.`, fired: s => `${s} loves it. You’ve just fired them up, you idiot.`, praised: (s, t) => `${s} can’t tell if that was an insult. It was. They’re ${t}.`,
+  sees: s => `${s} saw straight through that. Now they think you’re a tit.`, careless: s => `${s} has dropped their guard. Their next shot will be pure slop.`, flinch: s => `${s} flinched. Their shot will wobble like a drunk’s legs.`,
+  glare: s => `${s} glares at you. That did not help, you plum.`, refused: s => `${s} refuses, and takes offence. Idiot.`, bribed: (s, t, c) => `${money(c)} well spent. ${s} will be “unlucky” on this one.`, crossed: s => `${s} took the cash and is now playing out of their skin. You muppet.`,
 };
 async function doMove(pl, id, run) {
   const R = G.R, me = R.players[0], r = gameMove(pl, id);
@@ -3366,10 +3444,10 @@ async function doMove(pl, id, run) {
   await playChase(pl, out); if (G.run !== run) throw ABORT;
   const T = G.turn;
   if (out.caught) {
-    toast(`${esc(pl.short)} caught you. You’re Rattled for this hole and the next.`, 3200);
+    toast(`${esc(pl.short)} caught you and battered you. You’re Rattled for this hole and the next, and you deserved it.`, 3200);
     if (T && !T.rat) { T.speed *= RATTLE_SPEED; T.rat = true; }
     if (T) updateInfo();
-  } else toast(`${esc(pl.short)} tripped over a rake. They’re still furious, though.`, 3000);
+  } else toast(`${esc(pl.short)} tripped over a rake. Serves them right. They’re still furious, though.`, 3000);
 }
 
 // ---------- Gary and his pencil ----------
@@ -3377,12 +3455,12 @@ async function garyCard(run) {
   const R = G.R, ch = garyCheck(R, chaosK()); G.garyNote = '';
   if (!ch) return;
   const gary = R.players[ch.gi], shown = ch.cheats ? ch.real - 1 : ch.real;
-  const v = await modal(`<p class="kicker">The scorecard</p><h3>${esc(gary.short)} is marking his card</h3><p>He says he took <b>${shown}</b>. ${esc(pick(ch.tell ? GARY_TELL : GARY_CALM))}</p><p class="note">Call it out and you’d better be right. If you’re wrong it costs you a stroke.</p><button class="btn" data-val="slide">Let it slide</button><button class="btn pink" data-val="call">Call him out</button>`);
+  const v = await modal(`<p class="kicker">The scorecard</p><h3>${esc(gary.short)} is marking his card</h3><p>He says he took <b>${shown}</b>. ${esc(pick(ch.tell ? GARY_TELL : GARY_CALM))}</p><p class="note">Call him out and you’d better be right. Get it wrong and it’s a stroke off you, you daft sod.</p><button class="btn" data-val="slide">Let it slide</button><button class="btn pink" data-val="call">Call him out</button>`);
   if (G.run !== run) throw ABORT;
   const res = garySettle(R, ch, v === 'call');
-  if (res === 'caught') { chirp(gary, 'Alright, alright! Put the pitchfork down. Fine, it was ' + (ch.real + 1) + '.'); toast(`Caught him. ${esc(gary.short)} takes a penalty stroke for lying.`, 3600); SFX.play('ding'); }
-  else if (res === 'wrong') { chirp(gary, 'How DARE you! I’m wounded. Also, you’re a stroke worse.'); toast(`Wrong. He was honest, and you’ve cost yourself a stroke.`, 3600); SFX.play('trombone'); }
-  else if (res === 'slid') G.garyNote = `Gary’s card was suspiciously kind to him. He really did take ${ch.real}.`;
+  if (res === 'caught') { chirp(gary, 'Alright, alright, you got me! Fine, it was ' + (ch.real + 1) + '. Fuck.'); toast(`Caught him. ${esc(gary.short)} takes a penalty stroke for lying through his teeth.`, 3600); SFX.play('ding'); }
+  else if (res === 'wrong') { chirp(gary, 'How DARE you! I’m wounded. Also, you’re a stroke worse. Prick.'); toast(`Wrong. He was honest for once, and you’ve cost yourself a stroke. Well done, genius.`, 3600); SFX.play('trombone'); }
+  else if (res === 'slid') G.garyNote = `Gary’s card was suspiciously kind to him. He really took ${ch.real}. You let him get away with it, you spineless sod.`;
 }
 
 // ---------- side bets ----------
@@ -3391,9 +3469,9 @@ async function maybeBet(ball, run) {
   const R = G.R; if (R.betHole === R.hi) return;
   const o = betOffer({ k: chaosK(), cat: shotCat(R.h, ball), cash: Math.floor(cashNow()), rivals: R.players.filter(p => !p.human) }); if (!o) return;
   R.betHole = R.hi;
-  const v = await modal(`<p class="kicker">Side bet</p><h3>${esc(o.pl.name)} fancies a flutter</h3><p>“${BET_WORD[o.stake]} ${BET_TEXT[o.kind]}”</p><p class="note">Prove them wrong and you pocket ${money(o.stake)}. Fluff it and it’s theirs. You have ${money(cashNow())}.</p><button class="btn pink" data-val="yes">You’re on</button><button class="btn" data-val="no">No thanks</button>`);
+  const v = await modal(`<p class="kicker">Side bet</p><h3>${esc(o.pl.name)} fancies a flutter</h3><p>“${BET_WORD[o.stake]} ${BET_TEXT[o.kind]}”</p><p class="note">Prove them wrong and you pocket ${money(o.stake)}. Fluff it and it’s theirs. You have ${money(cashNow())}.</p><button class="btn pink" data-val="yes">You’re on</button><button class="btn" data-val="no">Piss off</button>`);
   if (G.run !== run) throw ABORT;
-  if (v === 'yes') { G.bet = o; chirp(o.pl, pick(['Easiest money I’ll make today.', 'Shake on it. Don’t worry, I’ll be gentle.', 'Lovely. Cash only.'])); }
+  if (v === 'yes') { G.bet = o; chirp(o.pl, pick(['Easiest money I’ll make today.', 'Shake on it. I’ll be gentle. I won’t.', 'Lovely. Cash only, you donkey.'])); }
   else chirp(o.pl, pick(BET_JIBE.decline));
 }
 // Settles any bet after your shot. Returns the line to add to the toast.
@@ -3426,7 +3504,7 @@ const Store = {
 function loadLocal() {
   try { const s = JSON.parse(localStorage.getItem('badlies.save') || 'null'); if (s && s.v === 1) save = Object.assign(save, s); } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem('badlies.courses') || '[]'); if (Array.isArray(c)) courses = c; } catch (e) {}
-  SFX.on = save.sound !== false;
+  SFX.on = save.sound !== false; LANG = save.lang === 'mild' ? 'mild' : 'rude';
 }
 const fxMode = () => save.fx || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'less' : 'full');
 function saveLocal() { save.t = Date.now(); try { localStorage.setItem('badlies.save', JSON.stringify(save)); } catch (e) {} }
@@ -3507,7 +3585,7 @@ const PAGES = {
 };
 function renderPage(keepScroll) {
   const p = nav[nav.length - 1], st = $('s-page').scrollTop; if (!p) return;
-  $('page-title').textContent = PAGES[p][0]; $('page').innerHTML = PAGES[p][1]();
+  $('page-title').textContent = PAGES[p][0]; $('page').innerHTML = tidy(PAGES[p][1]());
   if (PAGES[p][2]) PAGES[p][2]();
   if (keepScroll) $('s-page').scrollTop = st;
 }
@@ -3564,6 +3642,8 @@ function pageSettings() {
   <h3 class="sec">Silly animations</h3><div class="rowwrap">${[['full', 'Every one'], ['less', 'Now and then'], ['off', 'None']].map(([id, l]) => opt('set-fx', id, l, fx === id)).join('')}</div>
   <p class="note">Water, bunkers, missed greens, putts that die or run away, monster drives and long putts all get a gag. Tap the screen to skip one. Browsers set to reduce motion start on “Now and then”.</p>
   ${chaosHtml()}
+  <h3 class="sec">Language</h3><div class="rowwrap">${opt('set-lang', 'rude', 'Rude', save.lang !== 'mild')}${opt('set-lang', 'mild', 'Mild', save.lang === 'mild')}</div>
+  <p class="note">Rude is how the game was written: pub-grade swearing and sharper insults. Mild swaps the swearing for gentler words and leaves the insults alone. Changes the whole game straight away.</p>
   <h3 class="sec">Sound</h3><div class="rowwrap">${opt('set-sound', 'on', 'On', save.sound !== false)}${opt('set-sound', 'off', 'Off', save.sound === false)}</div>`;
 }
 let shopMsg = '';
@@ -3596,7 +3676,7 @@ function pageClub() {
 function pageResult() {
   const L = lastRound; if (!L) return '';
   const { R, st, gains, ups, cash } = L;
-  const head = st.tied ? 'A tie. Deeply unsatisfying.' : st.won ? 'You won. Insufferable.' : pick(['You lost. Shocking nobody.', 'Beaten. Again.', 'Well, you turned up.']);
+  const head = st.tied ? 'A tie. Deeply fucking unsatisfying.' : st.won ? 'You won. Insufferable prick.' : pick(['You lost. Shocking nobody.', 'Beaten. Again. Shite.', 'Well, you turned up. Shame about the rest.', 'You got spanked.']);
   const place = `You finished ${['', '1st', '2nd', '3rd'][st.rank] || st.rank + 'th'} of ${st.rows.length}`;
   const line = st.match ? st.text + '.' : st.low ? `${place} on ${R.pts[0]} strokes, ${toParWords(R.pts[0] - st.par)}.` : `${place} with ${R.pts[0]} point${R.pts[0] === 1 ? '' : 's'}.`;
   const table = st.match ? '' : `<table class="sc"><tr><th>Player</th><th>${st.low ? 'Strokes' : 'Points'}</th></tr>${st.rows.map(r => `<tr class="${r.human ? 'me' : ''}"><td>${r.human ? faceOf(R.players[0]) + 'You' : esc(r.name)}</td><td>${r.score}${st.low ? ` (${toParText(r.score - st.par)})` : ''}</td></tr>`).join('')}</table>`;
@@ -3605,7 +3685,7 @@ function pageResult() {
   <div class="quote"><p id="quote">${esc(L.quote.line)}</p><p class="note" id="quote-by">${esc(L.quote.by)}</p></div>
   ${table}<h3 class="sec">The card</h3>${scorecardHtml(R)}
   <h3 class="sec">The money</h3><p>${cash.stake ? (cash.share > 0 ? `You took ${money(cash.share)} from the ${money(cash.pot)} pot.` : `The ${money(cash.pot)} pot went elsewhere, and so did your ${money(cash.stake)}.`) : 'No money on this one.'} You have ${money(save.cash)}.</p>${cash.subs ? `<p class="note">${esc(cash.subs)}</p>` : ''}
-  <h3 class="sec">What you learned</h3><ul style="margin:0;padding-left:20px">${xp || '<li>Nothing. Somehow.</li>'}${st.won && !st.tied ? '<li>Winner’s bonus: +25 XP in everything.</li>' : ''}</ul>
+  <h3 class="sec">What you learned</h3><ul style="margin:0;padding-left:20px">${xp || '<li>Nothing. Not one thing. Well done.</li>'}${st.won && !st.tied ? '<li>Winner’s bonus: +25 XP in everything.</li>' : ''}</ul>
   <div class="rowwrap"><button class="btn pink big" data-act="again">Go again</button><button class="btn" data-act="home">Clubhouse</button></div>`;
 }
 
@@ -3751,6 +3831,7 @@ const ACTS = {
   'q-n'(d) { Q.n = +d.id; renderPage(true); },
   'q-tee': quickTee,
   'set-fx'(d) { save.fx = d.id; persist(); renderPage(true); },
+  'set-lang'(d) { save.lang = d.id === 'mild' ? 'mild' : 'rude'; LANG = save.lang; persist(); renderPage(true); },
   'set-chaos'(d) { save.chaos = d.id; persist(); renderPage(true); },
   'set-sound'(d) { save.sound = d.id === 'on'; SFX.on = save.sound; persist(); SFX.play('ding'); renderPage(true); },
   stake(d) { save.stake = +d.id; saveLocal(); renderPage(true); },
@@ -3792,7 +3873,7 @@ function boot() {
   AI.init();
   Store.init().then(() => Store.pull()).then(remote => {
     if (!remote) return;
-    if (remote.career && remote.career.v === 1 && (remote.career.t || 0) > (save.t || 0) && $('s-play').classList.contains('hidden')) { save = Object.assign(save, remote.career); SFX.on = save.sound !== false; saveLocal(); dailyBonus(); }
+    if (remote.career && remote.career.v === 1 && (remote.career.t || 0) > (save.t || 0) && $('s-play').classList.contains('hidden')) { save = Object.assign(save, remote.career); SFX.on = save.sound !== false; LANG = save.lang === 'mild' ? 'mild' : 'rude'; saveLocal(); dailyBonus(); }
     for (const c of remote.courses) if (c && c.id && Array.isArray(c.holes) && !courses.some(x => x.id === c.id)) courses.push(c);
     saveCourses(); titleFoot(); if (nav.length && !$('s-page').classList.contains('hidden')) { forgeRead(); renderPage(true); }
   });

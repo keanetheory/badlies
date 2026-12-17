@@ -58,20 +58,20 @@ const CHASES = {
     else if (s >= 1) { c.save(); c.translate(bx + 58 * u, gy - 8 * u); c.rotate(.4); limb(c, -15 * u, 0, 15 * u, 0, '#c9ccd2', 2 * u); ell(c, 16 * u, 0, 5 * u, 2.8 * u, '#4b5563', INK, 1.4); c.restore(); dazed(c, cg.head, u, t); }
     caption(c, 'TRIPPED!', bx, capY(gy - 130 * u), seg(t, tt + .1, tt + 1.3), u, '#7FC8F8');
     caption(c, 'FOR NOW…', W / 2, capY(gy - 175 * u), seg(t, 3, 4.2), u, '#FF4F8B', 30);
-    bubble(c, clamp(cg.head.x, 60 * u, W - 60 * u), capY(cg.head.y - 40 * u), 'Ow.', seg(t, tt + 1.3, tt + 1.55) * (1 - seg(t, 3.9, 4.2)), u, cg.head.x, cg.head.y - 12 * u, 60);
+    bubble(c, clamp(cg.head.x, 60 * u, W - 60 * u), capY(cg.head.y - 40 * u), 'Ow. My arse.', seg(t, tt + 1.3, tt + 1.55) * (1 - seg(t, 3.9, 4.2)), u, cg.head.x, cg.head.y - 12 * u, 60);
     if (t < tt) bubble(c, cxp, gy - 100 * u, g.line, seg(t, .3, .5) * (1 - seg(t, 1.4, 1.65)), u * .95, cxp, gy - 72 * u, 150);
   } },
 };
 const CHASE_QUIPS = {
-  across: ['Run, you. Run like the club is chasing you. It is.', 'Cardio. Finally. Somebody had to.', '{n} had a point. Several, in fact, all on the end of a club.', 'Fast walking was never going to cut it.'],
-  circle: ['Round and round. Very dignified.', 'The wheel of consequences. It turns.', 'Lovely. A little aerobics with your golf.', 'Nobody ever said the circle of life was fun.'],
-  trip: ['Gravity: 1. Rake: 1. Dignity: 0.', '{n} should have looked where they were going. Typical.', 'The rake was there the whole time, {n}.', 'You got away. This time.'],
+  across: ['Run, you coward. Run like a club’s chasing you. It is.', 'Cardio. Finally. Your arteries thank {n}.', '{n} had a point. Several, in fact, all on the end of a club.', 'You talk a good game. Can you run one?', 'Move your arse, it’s coming.'],
+  circle: ['Round and round. Like a dog chasing its own arse.', 'The wheel of consequences. It turns. And it hits.', 'Lovely. A little aerobics, a little assault.', 'You’re running in circles. So is your handicap.'],
+  trip: ['Gravity: 1. Rake: 1. {n}’s dignity: 0.', '{n} should have looked where they were going, the clumsy twat.', 'The rake was there the whole time, {n}. Dozy sod.', 'You got away. This time. Run, you lucky bastard.'],
 };
-function endChase() { const g = G.chase; if (g) { G.chase = null; g.done(); } }
+function endChase() { const g = G.chase; if (g) { G.chase = null; g.done(); resumeLane(); } }
 // Plays an overlay scene (a chase, a hazard or a feud) and resolves when it ends. ctx is merged into the scene's g.
 function playScene(kind, ctx = {}) {
-  clearTimeout(chirpTimer); chirpTimer = 0; chirpQ.length = 0; $('chirp').classList.remove('show');
   const def = SCENES[kind] || CHASES[kind];
+  holdLane();
   return new Promise(done => {
     const g = G.chase = { kind, me: G.R.players[0], t0: performance.now(), si: 0, done, ...ctx };
     setTimeout(() => { if (G.chase === g) endChase(); }, def.dur * 1000 + 1500);

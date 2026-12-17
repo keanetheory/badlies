@@ -9,7 +9,8 @@ A cheeky, pick-up-and-play golf game for the browser. One self-contained HTML pa
 - **Quick start:** pick a course and how many partners, and play strokeplay straight away
 - **Gags:** water, bunkers, missed greens, putts that die or run away, monster drives and long putts each get a silly animation (rivals celebrate a long putt in character). Tap to skip; Settings turns them down or off, and mutes the synthesised sound
 - **Trash talk:** on your turn, or while a rival lines up a shot, tap Trash talk. A dig tilts them and wrecks their next shot, though cool, savvy rivals (Margot, Peggy, Tom) sometimes get fired up instead. Push one too far and they chase you across the course with a club, then you're Rattled (wider swing, faster meter) for the rest of the hole and the next. Hotheads snap sooner
-- **Sarcasm:** every gag now has a snide subtitle, written to you for your shots and about the rival for theirs, and there are 5 to 6 variants of each gag.
+- **Sarcasm:** every gag now has a snide subtitle, written to you for your shots and about the rival for theirs, and there are 5 to 6 variants of each gag. The language is crude on purpose (British pub: arse, bollocks, wanker, the odd f-word). Settings has a **Language: Rude / Mild** switch (Rude is the default). Mild swaps the swearing for gentler words as the text goes on screen (`mildify()` in `01-util.js`) and leaves the insults alone, and `test/sim.mjs` checks that no swearing survives in any string. Mind the audience before putting the Rude version on itch.io.
+- **Screen zones:** the text never lands on top of the animation. The top lane (under the HUD) holds the subtitle during a gag, and the toasts and rival chatter, in separate rows, the rest of the time. Animations, with their own bubbles and captions, get the stage below it. While an animation plays, toasts and chatter wait their turn. Bubbles and captions that would collide are nudged apart (`claim()` in `03b-sprites.js`; zones are set at the top of `08-game.js`).
 - **Gamesmanship:** the Trash talk button is now a menu: roast, backhanded compliment, “I’ll give you that”, cough on the backswing (only while they line up) and a bribe that costs wallet money. Peggy and the Rev refuse bribes, and sometimes the sneaky ones take the money and play well.
 - **Feuds:** Margot v Bunny, Peggy v Chad, Tom v Kev, the Rev v Gary. When both are in your group they snipe, and sometimes stop and have a full argument. Grudges are kept in the career save and shown on the rivals page.
 - **Gary’s card:** he sometimes shaves a stroke. You can call him out when he marks it, but be right: a wrong call costs you a stroke.
@@ -52,6 +53,16 @@ Imported courses live in `courses/*.json` and are compiled into `src/js/02b-real
 Map data © OpenStreetMap contributors, ODbL.
 
 Magpie, High Trees, Rabbit Warren and Darkerthanusual Heath use routes traced from the supplied course overview maps. Their editable configurations are in `courses/scorecards/`; rebuild with `node tools/scorecard-course.mjs --all`. A hole's `route` is an ordered list of `[x, y]` image points from tee to green, including each bend. The generator rotates the opening shot upwards and scales the route to the existing card yardage, then creates the fairway along it. These are approximate playable reconstructions: widths, bunkers, trees and water shapes are illustrative rather than surveyed terrain. Rabbit Warren keeps nine physical holes, matching the map's paired 1/10–9/18 numbering.
+
+## Publishing on the web (GitHub Pages)
+
+`.github/workflows/pages.yml` builds the game, runs the tests and publishes `dist/index.html` to https://keanetheory.github.io/badlies/ on every push to `main`. A failing test stops the publish.
+
+One-time setup: on github.com open the repo's **Settings -> Pages** and set **Source** to **GitHub Actions**. Then push to `main`, or run the workflow from the **Actions** tab.
+
+The published game runs in the same offline mode as on itch.io (below). Saves stay in each player's browser.
+
+Any other static host works too: build, then upload `dist/index.html`.
 
 ## Publishing on itch.io
 

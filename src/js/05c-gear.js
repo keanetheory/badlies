@@ -1,11 +1,11 @@
 // ---------- 05c-gear: the Pro shop. Pure rules (prices, buying, switching things on), no DOM. ----------
 // The numbers that make the gear do anything live in 04-engine.js (POWDER_YD, IRONS_TIGHT, LASER_TIGHT, GLITTER_*).
 const GEAR = {
-  driver: { id: 'driver', name: 'Gunpowder Driver', price: 35, short: 'Goes 300 yards', blurb: 'The face is coated in black powder. Every tee shot goes off like a cannon and flies 300 yards, whatever your Driving level. Smells like a bonfire.', warn: 'Strictly speaking, a firework.' },
+  driver: { id: 'driver', name: 'Gunpowder Driver', price: 35, short: 'Goes 300 yards', blurb: 'The face is coated in black powder. Every tee shot goes off like a cannon and flies 300 yards, whatever your Driving level. Smells like a bonfire.', warn: 'Strictly speaking, a firework. Strictly speaking, a crime.' },
   irons: { id: 'irons', name: 'Sniper Irons', price: 30, short: 'Seriously accurate', blurb: 'Forged by a man who really hated slicing. Approach shots and chips fly about twice as straight and land where you meant them to.', warn: 'Do not ask where the scope came from.' },
-  putter: { id: 'putter', name: 'Laser Putter', price: 30, short: 'Laser targeting', blurb: 'A red laser sets your aim on the best line and draws the whole putt, with a tighter stroke on top. You still have to get the power right.', warn: 'Not for use near cats.' },
+  putter: { id: 'putter', name: 'Laser Putter', price: 30, short: 'Laser targeting', blurb: 'A red laser sets your aim on the best line and draws the whole putt, with a tighter stroke on top. You still have to get the power right.', warn: 'Not for use near cats, eyes or your own balls.' },
 };
-const GLITTER = { id: 'glitter', name: 'Spin-Glitter Balls', price: 8, sleeve: 6, short: 'Huge distance, random OB', blurb: 'Covered in spin glitter. Full shots go a fifth further. About one in five also swerves wildly out of bounds, and nobody knows why. One ball is used up each hole.', warn: 'Sparkles. Leaves a trail. Leaves the course.' };
+const GLITTER = { id: 'glitter', name: 'Spin-Glitter Balls', price: 8, sleeve: 6, short: 'Huge distance, random OB', blurb: 'Covered in spin glitter. Full shots go a fifth further. About one in five also swerves wildly out of bounds, and nobody knows why. One ball is used up each hole.', warn: 'Sparkles. Leaves a trail. Leaves the course. Leaves you skint.' };
 const GEAR_IDS = ['driver', 'irons', 'putter'];
 const freshGear = () => ({ own: {}, off: {}, glitter: 0, glitterOn: true });
 // Make sure a save has a gear record (older saves don't).

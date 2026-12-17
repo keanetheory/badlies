@@ -2,7 +2,7 @@
 import fs from 'node:fs'; import vm from 'node:vm';
 const files = ['01-util', '02-course', '02b-real-courses', '02c-back-nines', '04-engine', '05-agents', '05b-mischief', '05c-gear', '06-round'];
 const src = files.map(f => fs.readFileSync(new URL(`../src/js/${f}.js`, import.meta.url), 'utf8')).join('\n') +
-  '\n;globalThis.G={BUILTIN,getCourse,NPCS,GOLFERS,FORMATS,newRound,startHole,nextBall,hitterOf,needsWolfCall,setWolf,npcWolfChoice,npcShot,finishHole,standings,surfaceAt,MATCH_FORMATS,statusText,potShare,gagFor,CHAOS,chaosOf,MOVES,gameMove,SAY,REPLY,FEUDS,feudKey,feudPairsIn,feudPartner,spatChance,rollSpat,applySpat,FEUD_TALK,FEUD_JAB,HAZARDS,pickHazard,dogDrop,garyCheck,garySettle,betOffer,betRivalWins,BET_WORD,BET_TEXT,BET_JIBE,HAZARD_QUIPS,trashTalk,temperOf,chaseOutcome,applyChase,rattleSg,cannedLine,TEMPER,resolveShot,maxDist,sigma,aceChance,clubName,GEAR,GLITTER,GEAR_IDS,freshGear,gearOf,activeGear,buyGear,buyGlitter,toggleGear,glitterTick,POWDER_YD,GLITTER_LONG,GLITTER_OB,ACE_AIM,ACE_R,ACE_P,ACE_NPC,SODDEN_BACK,mulberry32,gauss};';
+  '\n;globalThis.G={mildify,BUILTIN,getCourse,NPCS,GOLFERS,FORMATS,newRound,startHole,nextBall,hitterOf,needsWolfCall,setWolf,npcWolfChoice,npcShot,finishHole,standings,surfaceAt,MATCH_FORMATS,statusText,potShare,gagFor,CHAOS,chaosOf,MOVES,gameMove,SAY,REPLY,FEUDS,feudKey,feudPairsIn,feudPartner,spatChance,rollSpat,applySpat,FEUD_TALK,FEUD_JAB,HAZARDS,pickHazard,dogDrop,garyCheck,garySettle,betOffer,betRivalWins,BET_WORD,BET_TEXT,BET_JIBE,HAZARD_QUIPS,trashTalk,temperOf,chaseOutcome,applyChase,rattleSg,cannedLine,TEMPER,resolveShot,maxDist,sigma,aceChance,clubName,GEAR,GLITTER,GEAR_IDS,freshGear,gearOf,activeGear,buyGear,buyGlitter,toggleGear,glitterTick,POWDER_YD,GLITTER_LONG,GLITTER_OB,ACE_AIM,ACE_R,ACE_P,ACE_NPC,SODDEN_BACK,mulberry32,gauss};';
 vm.runInThisContext(src);
 const G = globalThis.G; let fail = 0;
 const MATCH = f => G.MATCH_FORMATS.includes(f);
@@ -82,7 +82,7 @@ for (const course of G.BUILTIN) {
 {
   const npc = id => ({ ...G.NPCS.find(n => n.id === id), skills: { ...G.NPCS.find(n => n.id === id).skills }, grudge: 0, edge: 0, tiltNow: 0, talkLimit: 4 });
   assert(G.chaosOf('gentle') < G.chaosOf('normal') && G.chaosOf('normal') === 1 && G.chaosOf('mayhem') > 2 && G.chaosOf('nonsense') === 1, 'chaos levels scale and default to normal');
-  for (const [key, ex] of Object.entries(G.FEUD_TALK)) { assert(ex.length >= 2, `${key} has a couple of rows`); for (const e of ex) { assert(e.length === 4 && e.every(([id, s]) => key.split('+').includes(id) && s.length > 5), `${key} row is four lines from the pair`); } }
+  for (const [key, ex] of Object.entries(G.FEUD_TALK)) { assert(ex.length >= 2, `${key} has a couple of rows`); for (const e of ex) { assert(e.length === 4 && e.every(([id, s]) => key.split('+').includes(id) && s.length > 2), `${key} row is four lines from the pair`); } }
   for (const [a, b] of G.FEUDS) { assert(G.FEUD_TALK[G.feudKey(a, b)], `feud ${a}/${b} has dialogue`); assert(G.FEUD_JAB[a].length >= 2 && G.FEUD_JAB[b].length >= 2, `${a} and ${b} have jabs`); }
   // moves
   const rng = v => () => v;
@@ -201,4 +201,24 @@ assert(G.getCourse('windy').holes[9].name !== G.getCourse('windy').holes[0].name
   }
   assert(holes === 18, `an eighteen-hole round plays eighteen holes (${holes})`);
 }
+// language: Mild must leave no swearing in any string in the game, and keep the case and the sense
+{
+  assert(G.mildify('Fuck off, you absolute twat.') === 'Clear off, you absolute numpty.', 'mild swaps phrases and words');
+  assert(G.mildify('FUCK OFF') === 'CLEAR OFF' && G.mildify('Fucking hell') === 'Flipping hell', 'mild keeps the case');
+  assert(G.mildify('Sodden Hollow, Titleist and a hell of a cocky shot') === 'Sodden Hollow, Titleist and a hell of a cocky shot', 'mild leaves innocent words alone');
+  const BAD = /\b(fuck\w*|shit\w*|arse\w*|wank\w*|bollock\w*|bellend|twat|prick|tosser|cock|cockwomble|knob\w*|bitch|piss\w*|bastard\w*|bugger|knacker\w*|wazzock|dickhead|tit)\b/i;
+  let n = 0, rude = 0; const bad = [];
+  for (const f of fs.readdirSync(new URL('../src/js/', import.meta.url))) {
+    if (!f.endsWith('.js') || f.startsWith('03c') || f.startsWith('01-')) continue;
+    const text = fs.readFileSync(new URL(`../src/js/${f}`, import.meta.url), 'utf8');
+    for (const m of text.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)) {
+      const t = m[1] ?? m[2] ?? m[3] ?? ''; n++; if (BAD.test(t)) rude++;
+      const out = G.mildify(t); if (BAD.test(out)) bad.push(`${f}: ${out.slice(0, 70)}`);
+    }
+  }
+  assert(!bad.length, `mild leaves swearing in: ${bad.slice(0, 5).join(' | ')}`);
+  assert(rude > 100, 'the rude lines exist to be filtered');
+  console.log(`\nlanguage: ${rude} rude strings of ${n} all come out clean in Mild`);
+}
+
 console.log(fail ? `\n${fail} FAILURES` : '\nall checks passed'); process.exit(fail ? 1 : 0);

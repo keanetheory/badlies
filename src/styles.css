@@ -126,10 +126,13 @@ pre.code { background: #0c2416; color: #d7f0d0; padding: 12px; border-radius: 12
 #meter .m-needle { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 6px #000; left: 8%; }
 #meter span { position: absolute; top: 3px; font-size: .68rem; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
 #meter .m-l { left: 13%; } #meter .m-r { right: 14%; }
-#toast { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); width: max-content; max-width: min(92%, 440px); background: var(--yellow); color: #2a2200; font-weight: 800; padding: 8px 14px; border-radius: 12px; border: 2.5px solid #1a1400; box-shadow: 0 4px 0 #1a1400; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 3; }
-#toast.show { opacity: 1; }
-#chirp { position: absolute; left: 10px; top: 158px; max-width: min(78%, 360px); background: #F6FBF1; color: #12281A; padding: 8px 12px 9px; border-radius: 4px 16px 16px 16px; border: 2.5px solid #07160e; font-size: .92rem; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; z-index: 3; }
-#chirp.show { opacity: 1; transform: none; }
+/* The top lane: toasts (what happened) over rival chatter (who said what). Separate rows, so they can never overlap. */
+#lanes { position: absolute; left: 0; right: 0; top: 108px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 10px; pointer-events: none; z-index: 3; }
+#toast { max-width: min(100%, 440px); background: var(--yellow); color: #2a2200; font-weight: 800; padding: 8px 14px; border-radius: 12px; border: 2.5px solid #1a1400; box-shadow: 0 4px 0 #1a1400; text-align: center; }
+#chirp { align-self: flex-start; max-width: min(86%, 380px); background: #F6FBF1; color: #12281A; padding: 8px 12px 9px; border-radius: 4px 16px 16px 16px; border: 2.5px solid #07160e; font-size: .92rem; }
+#toast:not(.show), #chirp:not(.show) { display: none; }
+@media (prefers-reduced-motion: no-preference) { #toast.show, #chirp.show { animation: lanein .18s ease-out both; } }
+@keyframes lanein { from { opacity: 0; transform: translateY(-6px); } }
 #chirp b { display: flex; align-items: center; gap: 6px; font-size: .8rem; }
 #chirp .face.big { width: 30px; height: 30px; }
 #chirp .dot { width: 12px; height: 12px; border-width: 1.5px; }
