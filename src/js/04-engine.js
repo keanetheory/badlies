@@ -18,6 +18,8 @@ function maxDist(p, cat, lie) {
   else if (cat === 'chip') m = 70;
   else if (cat === 'sand') m = 95 + 7 * s.sand;
   else m = 60;
+  if (cat === 'drive' && p.gear && p.gear.driver) m = Math.max(m, POWDER_YD);
+  if (p.glitter && (cat === 'drive' || cat === 'approach')) m *= GLITTER_LONG;
   if (lie === 'rough') m *= .88; else if (lie === 'trees') m *= .55;
   return m;
 }
@@ -29,10 +31,20 @@ function sigma(p, cat, lie) {
   else if (cat === 'chip') { a = 6 - .4 * L; d = .2 - .014 * L; }
   else if (cat === 'sand') { a = 9 - .6 * L; d = .28 - .02 * L; }
   else { a = 2.6 - .2 * L; d = .15 - .011 * L; }
+  if (p.gear && p.gear.irons && (cat === 'approach' || cat === 'chip')) { a *= IRONS_TIGHT.a; d *= IRONS_TIGHT.d; }
+  if (p.gear && p.gear.putter && cat === 'putt') { a *= LASER_TIGHT.a; d *= LASER_TIGHT.d; }
   const k = lie === 'rough' ? 1.3 : lie === 'trees' ? 1.6 : 1;
   return { a: a * k * Math.PI / 180, d: d * k };
 }
-function clubName(cat, d, max) {
+function clubName(cat, d, max, gear) {
+  const n = clubName0(cat, d, max);
+  if (!gear) return n;
+  if (gear.driver && cat === 'drive' && n === 'Driver') return 'Gunpowder driver';
+  if (gear.irons && (cat === 'approach' || cat === 'chip') && /iron|wedge|Chip|Pitch/.test(n)) return 'Sniper ' + n.charAt(0).toLowerCase() + n.slice(1);
+  if (gear.putter && cat === 'putt') return 'Laser putter';
+  return n;
+}
+function clubName0(cat, d, max) {
   if (cat === 'putt') return 'Putter';
   if (cat === 'sand') return 'Sand wedge';
   if (cat === 'chip') return d < 25 ? 'Chip' : 'Pitch';
@@ -43,6 +55,27 @@ function clubName(cat, d, max) {
 }
 const ROLL = { drive: .12, approach: .06, chip: .4, sand: .25 };
 
+// ---------- specialist gear (bought in the Pro shop; see 05c-gear.js) ----------
+// A player's gear is { driver, irons, putter } (clubs they own and have switched on). p.glitter is true on a hole played with a
+// spin-glitter ball. Rivals carry none of it.
+const POWDER_YD = 300, GLITTER_LONG = 1.2, GLITTER_OB = .22, IRONS_TIGHT = { a: .5, d: .55 }, LASER_TIGHT = { a: .6, d: .7 };
+// Hole in one: aim at the pin and hit a decent shot and there is a real chance it drops. Within ACE_AIM yards of the pin
+// counts as aiming well; the nearer the landing is to the pin (inside ACE_R), the better the chance, up to ACE_P.
+const ACE_AIM = 4, ACE_R = 14, ACE_P = .5;
+function aceChance(h, target, land) {
+  if (dist(target, h.pin) > ACE_AIM) return 0;
+  const d = dist(land, h.pin); if (d >= ACE_R) return 0;
+  return ACE_P * Math.pow(1 - d / ACE_R, 1.4);
+}
+// Spin glitter: the ball hooks or slices hard and ends up out of bounds. side is -1 or 1.
+function swerveOb(h, res, from, lie, th, carry, side) {
+  let land = null;
+  for (const deg of [30, 42, 55, 70, 85]) { const a = th + side * deg * Math.PI / 180, p = { x: from.x + Math.cos(a) * carry, y: from.y + Math.sin(a) * carry }; if (surfaceAt(h, p) === 'ob') { land = p; break; } }
+  if (!land) { const a = th + side * 85 * Math.PI / 180; let t = carry; do { t += 12; land = { x: from.x + Math.cos(a) * t, y: from.y + Math.sin(a) * t }; } while (surfaceAt(h, land) !== 'ob' && t < carry + 600); }
+  res.aimLand = res.land; res.land = land; res.end = { ...from }; res.lie = lie; res.event = 'ob'; res.penalty = 1; res.swerve = side; res.glitter = true;
+  return res;
+}
+
 // Full-swing shot. exec = { power: 1 is "as intended", ang: radians off line }.
 function resolveShot(h, from, lie, target, exec, cat, wind) {
   const D = Math.hypot(target.x - from.x, target.y - from.y) || .01;
@@ -52,12 +85,14 @@ function resolveShot(h, from, lie, target, exec, cat, wind) {
   const wk = (cat === 'chip' || cat === 'sand') ? .002 : .0045;
   const land = { x: from.x + ux * carry + wind.x * carry * wk, y: from.y + uy * carry + wind.y * carry * wk };
   const res = { from, land, end: land, lie: 'rough', penalty: 0, holed: false, event: 'ok', carry, total };
+  if (exec.swerve && carry > 30) return swerveOb(h, res, from, lie, th, carry, exec.swerve);
   const s0 = surfaceAt(h, land);
   if (s0 === 'ob') { res.event = 'ob'; res.penalty = 1; res.end = { ...from }; res.lie = lie; return res; }
   if (s0 === 'water') return wetDrop(h, res, from, land, lie);
   if (s0 === 'trees') { res.lie = 'trees'; res.event = 'trees'; return res; }
   if (s0 === 'sand') { res.lie = 'sand'; return res; }
-  if (s0 === 'green' && dist(land, h.pin) < .25) { res.holed = true; res.end = { ...h.pin }; res.lie = 'green'; return res; }
+  if (s0 === 'green' && dist(land, h.pin) < .25) { res.holed = true; res.ace = lie === 'tee'; res.end = { ...h.pin }; res.lie = 'green'; return res; }
+  if (exec.aceK && lie === 'tee' && s0 === 'green') { const pa = aceChance(h, target, land) * exec.aceK; if (pa > 0 && (exec.rng || Math.random)() < pa) { res.holed = true; res.ace = true; res.end = { ...h.pin }; res.lie = 'green'; return res; } }
   if (s0 === 'rough') roll *= .35;
   let pos = { ...land }, cur = s0;
   const n = Math.ceil(roll), step = n ? roll / n : 0;
@@ -71,6 +106,7 @@ function resolveShot(h, from, lie, target, exec, cat, wind) {
     if (s === 'rough' && (n - i) > 2) i++; // rough eats roll twice as fast
   }
   res.end = pos; res.lie = cur; if (cur === 'trees') res.event = 'trees';
+  if (res.holed && lie === 'tee') res.ace = true;
   return res;
 }
 function wetDrop(h, res, dry, wetPt, lie) {

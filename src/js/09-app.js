@@ -1,6 +1,6 @@
 // ---------- 09-app: saves, menus, the Course Forger screen, boot ----------
 const freshSkills = g => Object.fromEntries(SKILLS.map(k => [k, { lvl: g.skills[k], xp: 0 }]));
-let save = { v: 1, golfer: null, golfers: {}, stats: { rounds: 0, wins: 0, holes: 0 }, h2h: {}, ai: true, t: 0, cash: 20, stake: 0, club: null, lastDaily: '' };
+let save = { v: 1, fx: null, sound: true, chaos: 'normal', feuds: {}, gear: freshGear(), golfer: null, golfers: {}, stats: { rounds: 0, wins: 0, holes: 0, aces: 0 }, h2h: {}, ai: true, t: 0, cash: 20, stake: 0, club: null, lastDaily: '' };
 let courses = [];
 const Store = {
   col: null, chains: {},
@@ -20,14 +20,16 @@ const Store = {
 function loadLocal() {
   try { const s = JSON.parse(localStorage.getItem('badlies.save') || 'null'); if (s && s.v === 1) save = Object.assign(save, s); } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem('badlies.courses') || '[]'); if (Array.isArray(c)) courses = c; } catch (e) {}
+  SFX.on = save.sound !== false;
 }
+const fxMode = () => save.fx || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'less' : 'full');
 function saveLocal() { save.t = Date.now(); try { localStorage.setItem('badlies.save', JSON.stringify(save)); } catch (e) {} }
 function persist() { saveLocal(); Store.put('career', save); }
 function saveCourses() { try { localStorage.setItem('badlies.courses', JSON.stringify(courses)); } catch (e) {} }
 const golfer = () => GOLFERS.find(g => g.id === save.golfer);
 const mySkills = () => save.golfers[save.golfer];
 const initials = n => n.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('');
-const badge = (name, color) => `<span class="badge" style="background:${color}">${esc(initials(name))}</span>`;
+const badge = (name, color, id) => PORTRAITS[id] ? `<span class="badge pic" style="background:${color}"><img src="${PORTRAITS[id]}" alt="${esc(name)}"></span>` : `<span class="badge" style="background:${color}">${esc(initials(name))}</span>`;
 const skillBars = (lv, xp) => `<div class="bars">${SKILLS.map(k => `<span>${SKILL_NAME[k]}</span><span class="bar"><i style="width:${lv[k] * 10}%"></i></span><b>${lv[k]}</b>${xp ? `<span class="note">next level</span><span class="bar xp"><i style="width:${xp[k].lvl >= MAX_LEVEL ? 100 : xp[k].xp / xpNeed(xp[k].lvl) * 100}%"></i></span><span class="note">${xp[k].lvl >= MAX_LEVEL ? 'max' : xp[k].xp + '/' + xpNeed(xp[k].lvl)}</span>` : ''}`).join('')}</div>`;
 
 // ---------- golf clubs and money ----------
@@ -66,6 +68,9 @@ function chargeSubs() {
   if (alt) { const f = clubFee(alt); save.cash = round2(save.cash - f); save.club = { id: alt.id, due: save.stats.rounds + SUBS_EVERY }; return `You couldn’t cover the ${money(fee)} subs at ${c.name}, so you’re now a member of ${alt.name}${f ? ` (${money(f)})` : ''}.`; }
   save.club = null; return `You couldn’t cover the ${money(fee)} subs at ${c.name}. Your membership has lapsed.`;
 }
+// Chaos (Gentle, Normal, Mayhem) scales every silly thing: gags, hazards, feuds, Gary cheating and side bets.
+const chaosHtml = () => `<h3 class="sec">Chaos</h3><div class="rowwrap">${Object.entries(CHAOS).map(([id, c]) => `<button class="chip" data-act="set-chaos" data-id="${id}" aria-pressed="${(save.chaos || 'normal') === id}" style="padding-left:14px">${c.name}</button>`).join('')}</div>
+  <p class="note">${esc(CHAOS[save.chaos || 'normal'].note)} Geese, runaway buggies, rival feuds, Gary’s scorecard and side bets all happen more or less often.</p>`;
 const stakeNow = () => Math.max(0, Math.min(save.stake || 0, Math.floor(save.cash)));
 const stakesHtml = () => `<h3 class="sec">The stakes</h3><p class="note">Put up to ${money(MAX_STAKE)} on it. Everyone in your group matches your stake and the winner takes the pot. You have ${money(save.cash)}.</p>
   <div class="rowwrap">${[0, 1, 2, 3, 4, 5].map(n => `<button class="chip" data-act="stake" data-id="${n}" aria-pressed="${stakeNow() === n}" ${n > save.cash ? 'disabled' : ''} style="padding-left:14px">${n ? money(n) : 'No bet'}</button>`).join('')}</div>`;
@@ -92,7 +97,7 @@ function titleFoot() {
 }
 const PAGES = {
   golfer: ['Pick your golfer', pageGolfer], setup: ['Set up the round', pageSetup], quick: ['Quick start', pageQuick], locker: ['Locker room', pageLocker],
-  rivals: ['The rivals', pageRivals], club: ['Golf club', pageClub], forge: ['Course Forger', pageForge], result: ['The damage', pageResult],
+  rivals: ['The rivals', pageRivals], shop: ['Pro shop', pageShop], settings: ['Settings', pageSettings], club: ['Golf club', pageClub], forge: ['Course Forger', pageForge], result: ['The damage', pageResult],
 };
 function renderPage(keepScroll) {
   const p = nav[nav.length - 1], st = $('s-page').scrollTop; if (!p) return;
@@ -105,7 +110,7 @@ function renderPage(keepScroll) {
 function pageGolfer() {
   return `<p class="lede">Everyone starts bad at most things. Play shots, earn experience in that skill, get less bad.</p><div class="grid2">${GOLFERS.map(g => {
     const sk = save.golfers[g.id];
-    return `<button class="pick" data-act="golfer" data-id="${g.id}" aria-pressed="${save.golfer === g.id}"><span class="who">${badge(g.name, g.color)}<span><h3>${esc(g.name)}</h3><span class="note">${esc(g.tag)}</span></span></span>${skillBars(sk ? levels(sk) : g.skills)}</button>`;
+    return `<button class="pick" data-act="golfer" data-id="${g.id}" aria-pressed="${save.golfer === g.id}"><span class="who">${badge(g.name, g.color, g.id)}<span><h3>${esc(g.name)}</h3><span class="note">${esc(g.tag)}</span></span></span>${skillBars(sk ? levels(sk) : g.skills)}</button>`;
   }).join('')}</div>`;
 }
 const homeTag = c => { const m = myClub(); return m && c.club === m.id ? 'Your home course. ' : ''; };
@@ -117,33 +122,59 @@ function pageQuick() {
   <h3 class="sec">2. How many playing partners?</h3><div class="rowwrap">${[1, 2, 3].map(n => `<button class="chip" data-act="q-n" data-id="${n}" aria-pressed="${Q.n === n}" style="padding-left:14px">${n} partner${n === 1 ? '' : 's'}</button>`).join('')}</div>
   <p class="note">I’ll pick them for you from whoever is loitering by the first tee.</p>
   ${stakesHtml()}
-  <div class="card rowwrap" style="justify-content:space-between"><span class="who">${badge(g.name, g.color)}<span><b>You’ll play as ${esc(g.name)}</b><br><span class="note">${QUICK_HOLES} holes of strokeplay.</span></span></span><button class="btn small" data-act="go" data-to="golfer">Change golfer</button></div>
+  ${chaosHtml()}
+  <div class="card rowwrap" style="justify-content:space-between"><span class="who">${badge(g.name, g.color, g.id)}<span><b>You’ll play as ${esc(g.name)}</b><br><span class="note">${QUICK_HOLES} holes of strokeplay.</span></span></span><button class="btn small" data-act="go" data-to="golfer">Change golfer</button></div>
   <div class="sticky-cta"><button class="btn pink big" data-act="q-tee" ${ready ? '' : 'disabled'}>${!Q.course ? 'Pick a course first' : !Q.n ? 'Pick your partners' : 'Tee off'}</button></div>`;
 }
 function pageSetup() {
   const f = FORMATS[U.fmt], need = f.n - 1, all = allCourses();
   const who = U.fmt === 'stableford' ? 'Pick three to play alongside. The other five are out on the course too.' : U.fmt === 'strokeplay' ? 'Pick up to three playing partners.' : f.teams ? 'Pick three. The first one is your partner, so choose with your head.' : `Pick ${need === 1 ? 'your opponent' : need + ' opponents'}.`;
   return `<h3 class="sec">The game</h3><div class="grid2">${Object.entries(FORMATS).map(([id, x]) => `<button class="pick" data-act="fmt" data-id="${id}" aria-pressed="${U.fmt === id}"><h3>${x.name}</h3><span class="note">${x.blurb}</span></button>`).join('')}</div>
-  <h3 class="sec">How long have you got?</h3><div class="rowwrap">${[3, 6, 9].map(n => `<button class="chip" data-act="len" data-id="${n}" aria-pressed="${U.total === n}" style="padding-left:14px">${n} holes</button>`).join('')}</div>
+  <h3 class="sec">How long have you got?</h3><div class="rowwrap">${[3, 6, 9, 18].map(n => `<button class="chip" data-act="len" data-id="${n}" aria-pressed="${U.total === n}" style="padding-left:14px">${n} holes</button>`).join('')}</div>
   <h3 class="sec">The course</h3><div class="grid2">${all.map(c => `<button class="pick" data-act="course" data-id="${esc(c.id)}" aria-pressed="${U.course === c.id}"><h3>${esc(c.name)}</h3><span class="note">${esc(c.tag)}</span></button>`).join('')}</div>
   <h3 class="sec">The company</h3><p class="note">${who} Leave it short and I’ll fill the gaps with whoever is loitering by the first tee.</p>
   <div class="rowwrap">${NPCS.map(n => { const i = U.rivals.indexOf(n.id); return `<button class="chip" data-act="rival" data-id="${n.id}" aria-pressed="${i >= 0}"><i class="dot" style="background:${n.color}"></i>${esc(n.short)}${i === 0 && f.teams ? ' (partner)' : ''}</button>`; }).join('')}</div>
   ${stakesHtml()}
+  ${chaosHtml()}
   <div class="sticky-cta"><button class="btn pink big" data-act="tee">Tee off</button></div>`;
 }
 function pageLocker() {
   const g = golfer();
   if (!g) return `<p class="lede">No golfer in here yet. The lockers are empty and so is your trophy cabinet.</p><button class="btn pink big" data-act="go" data-to="golfer">Pick a golfer</button>`;
   const sk = mySkills(), s = save.stats;
-  return `<div class="card"><div class="who">${badge(g.name, g.color)}<span><h3 style="font-size:1.6rem">${esc(g.name)}</h3><span class="note">${esc(g.tag)}</span></span></div>${skillBars(levels(sk), sk)}</div>
+  return `<div class="card"><div class="who">${badge(g.name, g.color, g.id)}<span><h3 style="font-size:1.6rem">${esc(g.name)}</h3><span class="note">${esc(g.tag)}</span></span></div>${skillBars(levels(sk), sk)}</div>
   <p class="note">Every shot you hit earns experience in its skill: tee shots for Driving, full shots for Approach, anything inside 55 yards for Chipping, bunker shots for Sand play, and putts for Putting. Better shots earn more. Higher levels hit it further and straighter, slow the swing meter and show more of the putting line.</p>
-  <div class="card"><b>Career</b><p>${s.rounds} round${s.rounds === 1 ? '' : 's'} played, ${s.wins} won, ${s.holes} holes survived.</p></div>
+  <div class="card"><b>Career</b><p>${s.rounds} round${s.rounds === 1 ? '' : 's'} played, ${s.wins} won, ${s.holes} holes survived.${s.aces ? ` ${s.aces} hole${s.aces === 1 ? '' : 's'} in one. You mention it a lot.` : ''}</p></div>
   <div class="card"><b>Wallet and club</b><p>${money(save.cash)} in the wallet. ${myClub() ? `Member of ${esc(myClub().name)}, subs next due after round ${save.club.due}.` : 'Not a member of any club. Golf without somewhere to complain about it.'}</p></div>
   <div class="rowwrap"><button class="btn" data-act="go" data-to="golfer">Change golfer</button><button class="btn" data-act="go" data-to="club">Golf club</button><button class="btn pink" data-act="play">Play a round</button></div>`;
 }
 function pageRivals() {
   return `<p class="lede">Eight regulars, eight separate agents. Each one picks their own shots, re-plans every hole from the state of the match, tilts in their own way, and has plenty to say about your golf.</p>
-  <div class="grid2">${NPCS.map(n => { const r = save.h2h[n.id]; return `<div class="card"><div class="who">${badge(n.name, n.color)}<span><h3 style="font-size:1.3rem">${esc(n.name)}</h3><span class="note">${r && r.w + r.l ? (r.w > r.l ? `You lead ${r.w}–${r.l}` : r.w < r.l ? `They lead ${r.l}–${r.w}` : `Level at ${r.w}–${r.l}`) : 'You haven’t met yet'}</span></span></div><p style="margin-top:8px">${esc(n.bio)}</p>${skillBars(n.skills)}<p class="note" style="margin-top:8px">Risk appetite ${Math.round(n.aggr * 10)}/10. Tilts ${n.tilt > .6 ? 'badly' : n.tilt > .3 ? 'a bit' : 'almost never'}. Reads the wind ${n.savvy > .8 ? 'like a book' : n.savvy > .45 ? 'well enough' : 'like a horoscope'}.</p></div>`; }).join('')}</div>`;
+  <div class="grid2">${NPCS.map(n => { const r = save.h2h[n.id]; return `<div class="card"><div class="who">${badge(n.name, n.color)}<span><h3 style="font-size:1.3rem">${esc(n.name)}</h3><span class="note">${r && r.w + r.l ? (r.w > r.l ? `You lead ${r.w}–${r.l}` : r.w < r.l ? `They lead ${r.l}–${r.w}` : `Level at ${r.w}–${r.l}`) : 'You haven’t met yet'}</span></span></div><p style="margin-top:8px">${esc(n.bio)}</p>${skillBars(n.skills)}${(() => { const f = FEUDS.find(p => p.includes(n.id)); if (!f) return ''; const o = NPCS.find(x => x.id === f.find(y => y !== n.id)), h = Math.round((save.feuds || {})[feudKey(...f)] || 0); return `<p class="note" style="margin-top:8px">Sworn enemy: ${esc(o.short)}. Grudge ${h}/12${h >= 8 ? '. It’s personal now' : h >= 4 ? '. Simmering' : ''}.</p>`; })()}<p class="note" style="margin-top:8px">Risk appetite ${Math.round(n.aggr * 10)}/10. Tilts ${n.tilt > .6 ? 'badly' : n.tilt > .3 ? 'a bit' : 'almost never'}. Reads the wind ${n.savvy > .8 ? 'like a book' : n.savvy > .45 ? 'well enough' : 'like a horoscope'}.</p></div>`; }).join('')}</div>`;
+}
+function pageSettings() {
+  const fx = fxMode(), opt = (act, id, label, on) => `<button class="chip" data-act="${act}" data-id="${id}" aria-pressed="${on}" style="padding-left:14px">${label}</button>`;
+  return `<p class="lede">Shots go wrong in spectacular ways. Decide how much of it you want to watch.</p>
+  <h3 class="sec">Silly animations</h3><div class="rowwrap">${[['full', 'Every one'], ['less', 'Now and then'], ['off', 'None']].map(([id, l]) => opt('set-fx', id, l, fx === id)).join('')}</div>
+  <p class="note">Water, bunkers, missed greens, putts that die or run away, monster drives and long putts all get a gag. Tap the screen to skip one. Browsers set to reduce motion start on “Now and then”.</p>
+  ${chaosHtml()}
+  <h3 class="sec">Sound</h3><div class="rowwrap">${opt('set-sound', 'on', 'On', save.sound !== false)}${opt('set-sound', 'off', 'Off', save.sound === false)}</div>`;
+}
+let shopMsg = '';
+function pageShop() {
+  const g = gearOf(save), msg = shopMsg; shopMsg = '';
+  const clubs = GEAR_IDS.map(id => {
+    const it = GEAR[id], own = g.own[id], on = own && !g.off[id], short = round2(it.price - save.cash), ico = { driver: '💥', irons: '🎯', putter: '🔴' }[id];
+    return `<div class="card"${on ? ' style="outline:3px solid var(--yellow)"' : ''}><h3 style="font-size:1.3rem">${ico} ${esc(it.name)}</h3><span class="note">${esc(it.short)}. ${own ? (on ? 'In the bag.' : 'Left at home.') : money(it.price)}</span>
+      <p style="margin-top:8px">${esc(it.blurb)}</p><p class="note">${esc(it.warn)}</p>
+      <div class="rowwrap" style="margin-top:8px">${own ? `<button class="btn small ${on ? '' : 'pink'}" data-act="gear-toggle" data-id="${id}">${on ? 'Leave it at home' : 'Put it in the bag'}</button>` : `<button class="btn small pink" data-act="buy" data-id="${id}" ${short > 0 ? 'disabled' : ''}>Buy for ${money(it.price)}</button>${short > 0 ? `<span class="note">You need ${money(short)} more.</span>` : ''}`}</div></div>`;
+  }).join('');
+  const gshort = round2(GLITTER.price - save.cash);
+  const balls = `<div class="card"${g.glitter && g.glitterOn ? ' style="outline:3px solid var(--yellow)"' : ''}><h3 style="font-size:1.3rem">✨ ${esc(GLITTER.name)}</h3><span class="note">${esc(GLITTER.short)}. ${g.glitter} in the bag.</span>
+    <p style="margin-top:8px">${esc(GLITTER.blurb)}</p><p class="note">${esc(GLITTER.warn)}</p>
+    <div class="rowwrap" style="margin-top:8px"><button class="btn small pink" data-act="buy-glitter" ${gshort > 0 ? 'disabled' : ''}>Sleeve of ${GLITTER.sleeve} for ${money(GLITTER.price)}</button>${g.glitter ? `<button class="btn small" data-act="gear-toggle" data-id="glitter">${g.glitterOn ? 'Play normal balls' : 'Play glitter balls'}</button>` : ''}${gshort > 0 ? `<span class="note">You need ${money(gshort)} more.</span>` : ''}</div></div>`;
+  return `<p class="lede">Proper golfers blame their equipment. Now you can buy equipment worth blaming. You have ${money(save.cash)}.</p>${msg ? `<div class="card"><b>${esc(msg)}</b></div>` : ''}<div class="grid2">${clubs}${balls}</div>
+  <p class="note">Rivals don’t have any of this. They have principles, and principles are cheaper.</p>`;
 }
 function pageClub() {
   const mine = myClub();
@@ -162,7 +193,7 @@ function pageResult() {
   const head = st.tied ? 'A tie. Deeply unsatisfying.' : st.won ? 'You won. Insufferable.' : pick(['You lost. Shocking nobody.', 'Beaten. Again.', 'Well, you turned up.']);
   const place = `You finished ${['', '1st', '2nd', '3rd'][st.rank] || st.rank + 'th'} of ${st.rows.length}`;
   const line = st.match ? st.text + '.' : st.low ? `${place} on ${R.pts[0]} strokes, ${toParWords(R.pts[0] - st.par)}.` : `${place} with ${R.pts[0]} point${R.pts[0] === 1 ? '' : 's'}.`;
-  const table = st.match ? '' : `<table class="sc"><tr><th>Player</th><th>${st.low ? 'Strokes' : 'Points'}</th></tr>${st.rows.map(r => `<tr class="${r.human ? 'me' : ''}"><td>${esc(r.human ? 'You' : r.name)}</td><td>${r.score}${st.low ? ` (${toParText(r.score - st.par)})` : ''}</td></tr>`).join('')}</table>`;
+  const table = st.match ? '' : `<table class="sc"><tr><th>Player</th><th>${st.low ? 'Strokes' : 'Points'}</th></tr>${st.rows.map(r => `<tr class="${r.human ? 'me' : ''}"><td>${r.human ? faceOf(R.players[0]) + 'You' : esc(r.name)}</td><td>${r.score}${st.low ? ` (${toParText(r.score - st.par)})` : ''}</td></tr>`).join('')}</table>`;
   const xp = SKILLS.filter(k => gains[k]).map(k => `<li><b>${SKILL_NAME[k]}</b> +${gains[k]} XP${ups.includes(k) ? `, now level ${mySkills()[k].lvl}` : ''}</li>`).join('');
   return `<h3 class="verdict">${head}</h3><p class="lede"><b>${esc(line)}</b> ${esc(FORMATS[R.fmt].name)} over ${R.results.length} hole${R.results.length === 1 ? '' : 's'} at ${esc(R.courseName)}.</p>
   <div class="quote"><p id="quote">${esc(L.quote.line)}</p><p class="note" id="quote-by">${esc(L.quote.by)}</p></div>
@@ -188,15 +219,24 @@ function startRound(cfg) {
   let ids = cfg.rivals.slice(0, n - 1);
   for (const x of shuffle(NPCS)) if (ids.length < n - 1 && !ids.includes(x.id)) ids.push(x.id);
   const mk = n => ({ ...n, skills: { ...n.skills }, _used: {} });
-  const me = { id: 'me', name: g.name, short: 'You', human: true, color: '#ffffff', skills: levels(mySkills()) };
+  const me = { id: 'me', gid: g.id, gender: g.gender, shirt: g.color, name: g.name, short: 'You', human: true, color: '#ffffff', skills: levels(mySkills()), gear: activeGear(save), glitter: false };
   const R = newRound({ format: cfg.fmt, holes: C.holes, total: cfg.total, theme: C.theme, courseName: C.name, seed: Date.now() >>> 0, players: [me, ...ids.map(id => mk(NPCS.find(n => n.id === id)))], field: cfg.fmt === 'stableford' ? NPCS.filter(n => !ids.includes(n.id)).map(mk) : [] });
+  R.chaos = save.chaos || 'normal';
   R.stake = Math.max(0, Math.min(cfg.stake || 0, MAX_STAKE, Math.floor(save.cash)));
   if (R.stake) { save.cash = round2(save.cash - R.stake); persist(); }
   G.hooks.seenHint = save.stats.holes > 0;
   show('play'); playRound(R);
 }
 G.hooks.xp = (cat, amt) => { const sk = mySkills(), before = sk[cat].lvl; addXp(sk, cat, amt); G.xp[cat] = (G.xp[cat] || 0) + amt; saveLocal(); if (sk[cat].lvl > before) { G.R.players[0].skills[cat] = sk[cat].lvl; (G.ups = G.ups || []).push(cat); return sk[cat].lvl; } return null; };
+G.hooks.fx = fxMode;
+G.hooks.cash = () => save.cash;
+G.hooks.pay = d => { save.cash = round2(Math.max(0, save.cash + d)); saveLocal(); };
+G.hooks.feuds = () => save.feuds || (save.feuds = {});
+G.hooks.feudsChanged = () => persist();
 G.hooks.holeDone = () => { save.stats.holes++; persist(); };
+G.hooks.glitter = () => { const on = glitterTick(save); if (on) persist(); return on; };
+G.hooks.glitterLeft = () => gearOf(save).glitter;
+G.hooks.ace = () => { save.stats.aces = (save.stats.aces || 0) + 1; persist(); };
 G.onEnd = (R, run) => {
   const st = standings(R), won = st.won && !st.tied, gains = { ...G.xp }, ups = (G.ups || []).slice(); G.ups = [];
   save.stats.rounds++; if (won) { save.stats.wins++; for (const k of SKILLS) { const b = mySkills()[k].lvl; addXp(mySkills(), k, 25); if (mySkills()[k].lvl > b) ups.push(k); } }
@@ -304,7 +344,13 @@ const ACTS = {
   'q-course'(d) { Q.course = d.id; renderPage(true); },
   'q-n'(d) { Q.n = +d.id; renderPage(true); },
   'q-tee': quickTee,
+  'set-fx'(d) { save.fx = d.id; persist(); renderPage(true); },
+  'set-chaos'(d) { save.chaos = d.id; persist(); renderPage(true); },
+  'set-sound'(d) { save.sound = d.id === 'on'; SFX.on = save.sound; persist(); SFX.play('ding'); renderPage(true); },
   stake(d) { save.stake = +d.id; saveLocal(); renderPage(true); },
+  buy(d) { const r = buyGear(save, d.id); shopMsg = r.msg; if (r.ok) { persist(); SFX.play('kerching'); } renderPage(true); },
+  'buy-glitter'() { const r = buyGlitter(save); shopMsg = r.msg; if (r.ok) { persist(); SFX.play('sparkle'); } renderPage(true); },
+  'gear-toggle'(d) { toggleGear(save, d.id); persist(); renderPage(true); },
   join(d) { joinClub(d.id); renderPage(true); },
   play() { if (!save.golfer) { nav.length = 0; go('golfer'); G.afterGolfer = 'setup'; } else { nav.length = 0; go('setup'); } },
   go(d) { go(d.to); }, back, home,
@@ -340,10 +386,10 @@ function boot() {
   AI.init();
   Store.init().then(() => Store.pull()).then(remote => {
     if (!remote) return;
-    if (remote.career && remote.career.v === 1 && (remote.career.t || 0) > (save.t || 0) && $('s-play').classList.contains('hidden')) { save = Object.assign(save, remote.career); saveLocal(); dailyBonus(); }
+    if (remote.career && remote.career.v === 1 && (remote.career.t || 0) > (save.t || 0) && $('s-play').classList.contains('hidden')) { save = Object.assign(save, remote.career); SFX.on = save.sound !== false; saveLocal(); dailyBonus(); }
     for (const c of remote.courses) if (c && c.id && Array.isArray(c.holes) && !courses.some(x => x.id === c.id)) courses.push(c);
     saveCourses(); titleFoot(); if (nav.length && !$('s-page').classList.contains('hidden')) { forgeRead(); renderPage(true); }
   });
-  window.__badlies = { G, AI, get save() { return save; }, importGeo, sampleGeo, describeLocally, specToHole, onSwing };
+  window.__badlies = { G, AI, SFX, GAGS, GEAR, GLITTER, gearOf, buyGear, buyGlitter, activeGear, getCourse, BUILTIN, LONGPUTT, gagFor, playGag, drawGag, drawGolfer, get save() { return save; }, importGeo, sampleGeo, describeLocally, specToHole, onSwing, SCENES, CHASES, playScene, maybeHazard, maybeSpat, garyCard, maybeBet, QUIPS, quipBar };
 }
 boot();

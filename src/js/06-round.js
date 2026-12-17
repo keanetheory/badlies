@@ -9,7 +9,7 @@ const FORMATS = {
   pairs: { name: 'Pairs', n: 4, teams: true, blurb: 'Two a side, everyone plays their own ball, best score counts. Let your partner carry you.', rules: 'Better-ball pairs matchplay: the best score on each side counts.' },
 };
 const MATCH_FORMATS = ['matchplay', 'foursomes', 'pairs'];
-const TAPIN = .6;
+const TAPIN = .6, ACE_NPC = .5; // rivals get half the hole-in-one chance you do
 const parSoFar = R => R.results.reduce((a, r) => a + r.par, 0);
 const toParText = d => d === 0 ? 'E' : d > 0 ? '+' + d : String(d);
 const round2 = v => Math.round(v * 100) / 100;
@@ -29,11 +29,12 @@ function newRound(cfg) {
   const R = { fmt: cfg.format, holes: cfg.holes, total: cfg.total, theme: cfg.theme, courseName: cfg.courseName, players: cfg.players, field: cfg.field || [], hi: 0, up: 0, over: false, rng: mulberry32(cfg.seed || 1), results: [] };
   R.strokes = R.players.map(() => []); R.pts = R.players.map(() => 0); R.fieldPts = R.field.map(() => 0);
   R.teams = FORMATS[R.fmt].teams ? [[0, 1], [2, 3]] : null;
-  for (const p of [...R.players, ...R.field]) { p.tiltNow = 0; p.heat = 0; p.plan = 'steady'; p.wolfLean = null; }
+  for (const p of [...R.players, ...R.field]) { p.tiltNow = 0; p.heat = 0; p.plan = 'steady'; p.wolfLean = null; p.grudge = 0; p.edge = 0; p.shaken = 0; p.talkLimit = Math.round(2 + (1 - (p.tilt || .4)) * 2.5 + Math.random() * 1.5); }
   return R;
 }
 function startHole(R) {
   const h = R.h = R.holes[R.hi % R.holes.length];
+  for (const p of R.players) { if (p.human) p.shaken = Math.max(0, (p.shaken || 0) - 1); else p.grudge = Math.max(0, (p.grudge || 0) - .7); }
   const wa = R.rng() * TAU, wm = R.rng() * R.rng() * (THEMES[R.theme] || THEMES.lush).wind + 1;
   R.wind = { x: Math.cos(wa) * wm, y: Math.sin(wa) * wm, mph: Math.round(wm), ang: wa };
   const mk = (owner, hitters) => ({ owner, hitters, pos: { ...h.tee }, lie: 'tee', strokes: 0, shots: 0, holed: false });
@@ -64,6 +65,7 @@ function puttRes(h, from, ang, d) {
 }
 function npcShot(R, ball, pl) {
   const h = R.h, plan = npcPlan(pl, h, ball, R.wind), ex = npcExec(pl, plan.cat, ball.lie, R.rng), before = dist(ball.pos, h.pin);
+  pl.edge = 0; ex.aceK = ACE_NPC; ex.rng = R.rng;
   const res = plan.cat === 'putt' ? puttRes(h, ball.pos, plan.ang + ex.ang, plan.d * ex.power) : resolveShot(h, { ...ball.pos }, ball.lie, plan.target, ex, plan.cat, R.wind);
   res.cat = plan.cat; res.before = before; res.who = pl;
   return applyShot(R, ball, res);
@@ -73,6 +75,27 @@ function soloHole(R, pl) {
   const b = { owner: -1, hitters: [0], pos: { ...R.h.tee }, lie: 'tee', strokes: 0, shots: 0, holed: false };
   let guard = 0; while (!b.holed && guard++ < 30) npcShot(R, b, pl);
   return b.strokes;
+}
+
+// ---------- gags: which silly animation (if any) a finished shot deserves. Pure, so the headless test can count them. ----------
+const LONG_DRIVE_YD = 258, BIG_PUTT_YD = 8;
+function gagFor(res) {
+  if (!res || res.pickedUp) return null;
+  const gone = dist(res.from, res.end), before = res.before || 0;
+  if (res.holed) return res.ace ? { id: 'ace', yd: Math.round(before) } : res.putt && before > BIG_PUTT_YD ? { id: 'longputt', ft: Math.round(before * 3) } : null;
+  if (res.event === 'water') return { id: 'water' };
+  if (res.event === 'ob') return { id: 'ob', glitter: !!res.swerve };
+  if (res.putt) {
+    if (res.lie !== 'green' || res.tapin) return null;
+    if (gone > before + 1.2 && before > 2) return { id: 'past', lip: (res.minD || 9) < .3 };
+    if (gone < before - .8 && before > 2) return { id: 'short' };
+    return null;
+  }
+  if (res.penalty) return null;
+  if (res.lie === 'sand') return { id: 'bunker' };
+  if (res.cat === 'approach' && res.lie !== 'green') return { id: 'miss', side: gone < before ? 'short' : 'long' };
+  if (res.cat === 'drive' && res.lie === 'fairway' && gone >= LONG_DRIVE_YD) return { id: 'longdrive', yd: Math.round(gone) };
+  return null;
 }
 
 const stablefordPts = (par, s) => Math.max(0, 2 + par - s);

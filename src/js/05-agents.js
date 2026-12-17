@@ -4,32 +4,33 @@
 //   2. a shot policy that samples outcomes for candidate targets and picks the one that suits their nerve
 //   3. a game plan re-made every hole from the state of the match and their mood (attack, steady, safe; Wolf leanings)
 //   4. a deep bag of stock insults, dealt without repeats until the bag runs dry
+// gender (m or f) only changes how a character is drawn in the gags. Leave it off for a neutral look.
 const NPCS = [
-  { id: 'chad', name: 'Chad Bunkerman', short: 'Chad', color: '#ff7a45', bio: 'Crypto evangelist with a monster drive and a 40-putt habit. Calls everyone champ.', voice: 'loud, overconfident, finance-bro slang, never admits fault', skills: { drive: 8, approach: 5, chip: 3, sand: 4, putt: 3 }, aggr: .9, tilt: .8, savvy: .4,
+  { id: 'chad', gender: 'm', name: 'Chad Bunkerman', short: 'Chad', color: '#ff7a45', bio: 'Crypto evangelist with a monster drive and a 40-putt habit. Calls everyone champ.', voice: 'loud, overconfident, finance-bro slang, never admits fault', skills: { drive: 8, approach: 5, chip: 3, sand: 4, putt: 3 }, aggr: .9, tilt: .8, savvy: .4,
     lines: { needle: ['Tough break, champ. Want me to invoice you for that lesson?', 'That shot just got delisted.', 'I\u2019ve seen better swings on a playground.'], grudge: ['Okay champ, don\u2019t get used to it.', 'Beginner\u2019s luck is still luck, I guess.', 'Fine. That was adequate.'], brag: ['Absolute rocket. Somebody call air traffic control.', 'That\u2019s what peak performance looks like, people.', 'I\u2019d say sorry, but I\u2019m not.'], sulk: ['The wind moved. Everyone saw the wind move.', 'These greens are clearly broken.', 'My caddie app gave me the wrong number.'] } },
-  { id: 'peggy', name: 'Dame Peggy Thwaite', short: 'Peggy', color: '#b48cf2', bio: 'Club champion nine times, most recently last week. Hits it 150 yards, dead straight, forever.', voice: 'genteel, withering, backhanded compliments', skills: { drive: 3, approach: 6, chip: 8, sand: 6, putt: 9 }, aggr: .2, tilt: .15, savvy: .9,
+  { id: 'peggy', gender: 'f', name: 'Dame Peggy Thwaite', short: 'Peggy', color: '#b48cf2', bio: 'Club champion nine times, most recently last week. Hits it 150 yards, dead straight, forever.', voice: 'genteel, withering, backhanded compliments', skills: { drive: 3, approach: 6, chip: 8, sand: 6, putt: 9 }, aggr: .2, tilt: .15, savvy: .9,
     lines: { needle: ['Oh dear. Never mind, it\u2019s a lovely day for a walk.', 'Bold choice, aiming there.', 'I had a swing like that once. Then I took a lesson.'], grudge: ['Well done, dear. Even a stopped clock, and so on.', 'Goodness. Do that again and I shall have to start trying.', 'Lovely. Who taught you that, and why did they stop?'], brag: ['Fairways and greens, dear. It isn\u2019t complicated.', 'Straight down the middle. How dull for you.', 'One does one\u2019s best.'], sulk: ['I blame the new groundskeeper.', 'That hasn\u2019t happened since 1987.', 'Hmph. Write that down as a practice shot.'] } },
-  { id: 'gary', name: 'Gary \u201cGimme\u201d Lunt', short: 'Gary', color: '#ffd23f', bio: 'Has never holed a putt under four feet because he has never attempted one. Keeps his own scorecard. In pencil.', voice: 'shifty, cheerful, always negotiating the rules', skills: { drive: 5, approach: 5, chip: 5, sand: 5, putt: 5 }, aggr: .5, tilt: .4, savvy: .6,
+  { id: 'gary', gender: 'm', name: 'Gary \u201cGimme\u201d Lunt', short: 'Gary', color: '#ffd23f', bio: 'Has never holed a putt under four feet because he has never attempted one. Keeps his own scorecard. In pencil.', voice: 'shifty, cheerful, always negotiating the rules', skills: { drive: 5, approach: 5, chip: 5, sand: 5, putt: 5 }, aggr: .5, tilt: .4, savvy: .6,
     lines: { needle: ['That\u2019s gone, but I\u2019d have given you it.', 'Unlucky. Call it a practice one? I always do.', 'I\u2019ll put you down for a five. Ish.'], grudge: ['Nice. Suspiciously nice. Checking your ball.', 'Good shot. I wasn\u2019t looking, but good shot.', 'Alright, no need to show off.'], brag: ['And that\u2019s a gimme from there, obviously.', 'Textbook. Don\u2019t check which textbook.', 'Count it. Quickly, before anyone looks.'], sulk: ['Didn\u2019t count. Someone coughed.', 'I\u2019m taking a mulligan. Club rules. My club.', 'That was my provisional, actually.'] } },
-  { id: 'margot', name: 'Margot Steele', short: 'Margot', color: '#7fc8f8', bio: 'Ex-tour pro. Lost her card, kept the contempt. Hits irons like she is signing a warrant.', voice: 'ice-cold, clipped, clinical', skills: { drive: 7, approach: 9, chip: 6, sand: 7, putt: 6 }, aggr: .6, tilt: .3, savvy: .95,
+  { id: 'margot', gender: 'f', name: 'Margot Steele', short: 'Margot', color: '#7fc8f8', bio: 'Ex-tour pro. Lost her card, kept the contempt. Hits irons like she is signing a warrant.', voice: 'ice-cold, clipped, clinical', skills: { drive: 7, approach: 9, chip: 6, sand: 7, putt: 6 }, aggr: .6, tilt: .3, savvy: .95,
     lines: { needle: ['Interesting. Wrong, but interesting.', 'I\u2019ve seen that shot before. On a blooper reel.', 'You\u2019ll find it. Eventually.'], grudge: ['Acceptable.', 'Hm. So you can play. Noted.', 'Do it under pressure and I\u2019ll be impressed.'], brag: ['As intended.', 'That\u2019s called a golf shot. Take notes.', 'Pin high. Obviously.'], sulk: ['The yardage book is wrong.', 'Unacceptable. From me, I mean. From you it would be normal.', 'We do not speak of that one.'] } },
-  { id: 'tom', name: 'Old Tom Morose', short: 'Old Tom', color: '#9fb39a', bio: 'Greenkeeper here for forty years. Knows every blade of grass and resents most of them. Best bunker player alive, by necessity.', voice: 'gloomy, fatalistic, bone dry', skills: { drive: 5, approach: 6, chip: 7, sand: 9, putt: 6 }, aggr: .35, tilt: .2, savvy: 1,
+  { id: 'tom', gender: 'm', name: 'Old Tom Morose', short: 'Old Tom', color: '#9fb39a', bio: 'Greenkeeper here for forty years. Knows every blade of grass and resents most of them. Best bunker player alive, by necessity.', voice: 'gloomy, fatalistic, bone dry', skills: { drive: 5, approach: 6, chip: 7, sand: 9, putt: 6 }, aggr: .35, tilt: .2, savvy: 1,
     lines: { needle: ['Aye, I knew that was coming. We all did.', 'The pond thanks you for your donation.', 'It only gets worse from here, you know.'], grudge: ['Good shot. It won\u2019t last.', 'Enjoy it. Joy is fleeting.', 'Well. Even the rain stops sometimes.'], brag: ['Out of trouble again. Story of my life.', 'Not bad for a man with no hope.', 'I\u2019d smile, but I\u2019ve forgotten how.'], sulk: ['Typical.', 'I mowed that myself. Betrayed by my own work.', 'This is what I get for hoping.'] } },
-  { id: 'bunny', name: 'Bunny Valentina', short: 'Bunny', color: '#ff4f8b', bio: 'Golf influencer with 2.1 million followers. Films every shot twice. Streaky as a cheap window, but the putter runs hot.', voice: 'bubbly, performative, narrates to her followers', skills: { drive: 6, approach: 4, chip: 5, sand: 3, putt: 8 }, aggr: .7, tilt: .6, savvy: .3,
+  { id: 'bunny', gender: 'f', name: 'Bunny Valentina', short: 'Bunny', color: '#ff4f8b', bio: 'Golf influencer with 2.1 million followers. Films every shot twice. Streaky as a cheap window, but the putter runs hot.', voice: 'bubbly, performative, narrates to her followers', skills: { drive: 6, approach: 4, chip: 5, sand: 3, putt: 8 }, aggr: .7, tilt: .6, savvy: .3,
     lines: { needle: ['Ooh, can I post that? My followers love a fail.', 'Don\u2019t worry, I\u2019ll put a nice filter on it.', 'Guys, we do not swing like that. Like and subscribe.'], grudge: ['Okay, that one\u2019s going in the reel.', 'Wait, do that again, I wasn\u2019t recording.', 'Obsessed. Slightly annoyed, but obsessed.'], brag: ['And that\u2019s the thumbnail, guys.', 'Sponsors, you know where to find me.', 'Putter\u2019s hot. Somebody check the smoke alarm.'], sulk: ['We\u2019re cutting that from the vlog.', 'The lighting threw me off.', 'That one\u2019s for the bloopers. Members only.'] } },
-  { id: 'rev', name: 'Reverend Niblick', short: 'The Rev', color: '#e8e2d0', bio: 'Vicar of St Andrew-in-the-Rough. Steady as a pew. Forgives everything except slow play.', voice: 'sanctimonious, gentle, swears only in biblical euphemism', skills: { drive: 4, approach: 7, chip: 7, sand: 5, putt: 7 }, aggr: .3, tilt: .25, savvy: .8,
+  { id: 'rev', gender: 'm', name: 'Reverend Niblick', short: 'The Rev', color: '#e8e2d0', bio: 'Vicar of St Andrew-in-the-Rough. Steady as a pew. Forgives everything except slow play.', voice: 'sanctimonious, gentle, swears only in biblical euphemism', skills: { drive: 4, approach: 7, chip: 7, sand: 5, putt: 7 }, aggr: .3, tilt: .25, savvy: .8,
     lines: { needle: ['The Lord giveth, and the pond taketh away.', 'I shall pray for your swing. It will need more than one.', 'Forgiveness is divine. That shot was not.'], grudge: ['A miracle. I know one when I see one.', 'Bless you. That can only be divine intervention.', 'Well struck. Pride comes before a fall, mind.'], brag: ['Straight and narrow, as it is written.', 'Somebody up there likes me.', 'Blessed are the fairway finders.'], sulk: ['Oh, sugar and sandals.', 'Forgive me, Father, for I have shanked.', 'Well, that was a test of faith.'] } },
-  { id: 'kev', name: 'DJ Sandtrap', short: 'Kev', color: '#3fe0c5', bio: 'Real name Kev. Brings a speaker, a cooler and no plan. Gets up and down from everywhere. Vibes first, score second.', voice: 'laid-back, chaotic, party energy', skills: { drive: 7, approach: 5, chip: 4, sand: 8, putt: 4 }, aggr: .8, tilt: .1, savvy: .5,
+  { id: 'kev', gender: 'm', name: 'DJ Sandtrap', short: 'Kev', color: '#3fe0c5', bio: 'Real name Kev. Brings a speaker, a cooler and no plan. Gets up and down from everywhere. Vibes first, score second.', voice: 'laid-back, chaotic, party energy', skills: { drive: 7, approach: 5, chip: 4, sand: 8, putt: 4 }, aggr: .8, tilt: .1, savvy: .5,
     lines: { needle: ['Big swing, no ding. Shake it off.', 'That one\u2019s still dropping, mate. Like my new single.', 'Rough\u2019s a vibe. You\u2019ll love it in there.'], grudge: ['Oi oi! That\u2019s a banger.', 'Proper shot. Play that one back.', 'Alright, who let you get good?'], brag: ['Beach to green, baby. Greatest hits.', 'Drop the beat, then drop the putt.', 'Vibes are immaculate.'], sulk: ['Wrong tempo. My fault. Mostly.', 'Needs more bass.', 'We don\u2019t talk about that. Next track.'] } },
 ];
 
 const GOLFERS = [
-  { id: 'barry', name: 'Barry Mulligan', color: '#ff4f8b', tag: 'Big off the tee. Bigger off the fairway.', skills: { drive: 5, approach: 2, chip: 2, sand: 2, putt: 3 } },
-  { id: 'fliss', name: 'Fliss Divot', color: '#7fc8f8', tag: 'Irons like lasers. Putts like she\u2019s posting a letter.', skills: { drive: 3, approach: 5, chip: 3, sand: 2, putt: 1 } },
-  { id: 'mo', name: 'Mo Chippendale', color: '#ffd23f', tag: 'Gets up and down from the car park.', skills: { drive: 2, approach: 3, chip: 5, sand: 3, putt: 2 } },
-  { id: 'sandy', name: 'Sandy Trapp', color: '#f2c488', tag: 'Lives in bunkers. Pays rent.', skills: { drive: 3, approach: 2, chip: 3, sand: 5, putt: 2 } },
-  { id: 'pip', name: 'Pip Yips', color: '#b48cf2', tag: 'Putts like a dream. The rest is a nightmare.', skills: { drive: 2, approach: 2, chip: 3, sand: 2, putt: 5 } },
-  { id: 'alex', name: 'Alex Average', color: '#3fe0c5', tag: 'Aggressively fine at everything.', skills: { drive: 3, approach: 3, chip: 3, sand: 3, putt: 3 } },
+  { id: 'barry', gender: 'm', name: 'Barry Mulligan', color: '#ff4f8b', tag: 'Big off the tee. Bigger off the fairway.', skills: { drive: 5, approach: 2, chip: 2, sand: 2, putt: 3 } },
+  { id: 'fliss', gender: 'f', name: 'Fliss Divot', color: '#7fc8f8', tag: 'Irons like lasers. Putts like she\u2019s posting a letter.', skills: { drive: 3, approach: 5, chip: 3, sand: 2, putt: 1 } },
+  { id: 'mo', gender: 'f', name: 'Mo Chippendale', color: '#ffd23f', tag: 'Gets up and down from the car park.', skills: { drive: 2, approach: 3, chip: 5, sand: 3, putt: 2 } },
+  { id: 'sandy', gender: 'f', name: 'Sandy Trapp', color: '#f2c488', tag: 'Lives in bunkers. Pays rent.', skills: { drive: 3, approach: 2, chip: 3, sand: 5, putt: 2 } },
+  { id: 'pip', gender: 'm', name: 'Pip Yips', color: '#b48cf2', tag: 'Putts like a dream. The rest is a nightmare.', skills: { drive: 2, approach: 2, chip: 3, sand: 2, putt: 5 } },
+  { id: 'alex', gender: 'm', name: 'Alex Average', color: '#3fe0c5', tag: 'Aggressively fine at everything.', skills: { drive: 3, approach: 3, chip: 3, sand: 3, putt: 3 } },
 ];
 
 // The house commentator. Speaks only about the human, and never kindly.
@@ -88,7 +89,7 @@ function npcPlan(pl, h, ball, wind) {
   return { cat, target: best.target };
 }
 function npcExec(pl, cat, lie, rng) {
-  const sg = sigma(pl, cat, lie), m = 1 + (pl.tiltNow || 0) * .25 - (pl.heat || 0) * .08;
+  const sg = sigma(pl, cat, lie), m = 1 + (pl.tiltNow || 0) * .25 - (pl.heat || 0) * .08 - (pl.edge || 0) * .18;
   let power = 1 + gauss(rng) * sg.d * m; const ang = gauss(rng) * sg.a * m;
   if (cat !== 'putt' && rng() < .012 * (11 - pl.skills[cat]) / 5) power *= .55;
   return { power, ang };
@@ -100,7 +101,7 @@ function moodAfterHole(pl, diff) {
 }
 // Wolf call: returns the index of the chosen partner, or -1 to go alone.
 function npcWolfChoice(wolf, wolfIdx, players, balls, h) {
-  const q = (b, p) => -dist(b.pos, h.pin) - ({ fairway: 0, tee: 0, green: -20, rough: 12, sand: 30, trees: 40 }[b.lie] || 0) - b.strokes * 40 + SKILLS.reduce((s, k) => s + p.skills[k], 0);
+  const q = (b, p) => -dist(b.pos, h.pin) - ({ fairway: 0, tee: 0, green: -20, rough: 12, sand: 30, trees: 40 }[b.lie] || 0) - b.strokes * 40 + SKILLS.reduce((s, k) => s + p.skills[k], 0) - (p.human && (wolf.grudge || 0) >= 2 ? 80 : 0);
   let bi = -1, bq = -1e9;
   players.forEach((p, i) => { if (i !== wolfIdx) { const v = q(balls[i], p); if (v > bq) { bq = v; bi = i; } } });
   const mine = q(balls[wolfIdx], wolf), lean = wolf.wolfLean === 'lone' ? 25 : wolf.wolfLean === 'partner' ? -25 : 0;
@@ -186,6 +187,52 @@ const MORE_LINES = {
 };
 for (const n of NPCS) for (const [k, v] of Object.entries(MORE_LINES[n.id])) n.lines[k] = (n.lines[k] || []).concat(v);
 
+// ---------- trash talk lines ----------
+// roast: what you say to them. rattled: they take it badly. fired: they take it as motivation. fury: the last thing they shout before the chase.
+const TALK_LINES = {
+  chad: {
+    roast: ['Nice shirt. Does it come in your size, champ?', 'Your swing is as overvalued as your portfolio.', 'Is that a driver or a hobby?', 'All that distance and you still can\u2019t find the fairway. Very on-brand.', 'Bro, even your putter wants a refund.'],
+    rattled: ['Excuse me? Do you know who my followers are?', 'That\u2019s\u2026 actually a bit rude, champ.', 'I\u2019m not tilted. You\u2019re tilted.'],
+    fired: ['Keep talking. I\u2019m trading on your tears.', 'Free motivation. Appreciate it, champ.', 'Fuel. Pure fuel.'],
+    fury: ['RIGHT. Come here, champ!', 'You want volatility? I\u2019ll show you volatility!'] },
+  peggy: {
+    roast: ['Lovely cardigan. Did it come with the knitting circle?', 'A hundred and fifty yards, Peggy? My nan drives further. In a Fiat.', 'Nine club championships and not one personality.', 'Do you practise that smile or does it just happen?', 'Bridge at four, is it? Don\u2019t be late for your nap.'],
+    rattled: ['How very ill-bred.', 'I beg your pardon?', 'I shall be mentioning this to the committee.'],
+    fired: ['Oh, how sweet. Do carry on, dear.', 'Thank you, dear. I do so enjoy a challenge.', 'Nine championships. Not one lost temper. Do keep up.'],
+    fury: ['Come back here, you insolent child!', 'I have been patient. I am no longer patient!'] },
+  gary: {
+    roast: ['Gary, even your pencil is embarrassed.', 'Count your own score, Gary. Slowly. We\u2019ll wait.', 'Is that your ball or are you just hoping?', 'You\u2019ve never holed a four-footer you actually hit.', 'Gimme this, Gary. Gimme that. Gimme a break.'],
+    rattled: ['That\u2019s\u2026 not in the rules.', 'Oi! I keep a very honest card!', 'Right, that\u2019s going on the scorecard. In pen.'],
+    fired: ['Ha! Wasting your breath, mate. I wasn\u2019t listening anyway.', 'Say it again, I need a distraction.', 'Nothing gets to me. I\u2019m adding a stroke to yours.'],
+    fury: ['Give me that club! GIMME IT!', 'I\u2019ll give YOU a gimme!'] },
+  margot: {
+    roast: ['Ex-tour pro, Margot? Ex-everything, by the look of it.', 'Lost your card, kept the attitude. Brave.', 'Signing a warrant? More like signing autographs for nobody.', 'Smile, Margot. It\u2019s free. Unlike your lessons.', 'Tempo, Margot. You\u2019ve none.'],
+    rattled: ['Careful.', 'That was unwise.', 'Say that again. I dare you.'],
+    fired: ['Thank you. I needed a target.', 'Noted. And used.', 'Keep going. I\u2019m warming up.'],
+    fury: ['You\u2019ve made a serious error.', 'Run.'] },
+  tom: {
+    roast: ['Forty years and the greens still look like that, Tom?', 'You mow it, you moan about it. Efficient.', 'Cheer up, Tom. Nobody died. Yet.', 'Best bunker player alive? You\u2019ve had the practice.', 'Is it the golf or the shed you\u2019re avoiding?'],
+    rattled: ['Aye. Kick a man when he\u2019s down.', 'I\u2019ve buried better than you.', 'I did not need this today.'],
+    fired: ['Forty years of abuse. That\u2019s nothing.', 'I\u2019ve had worse from the geese.', 'Go on. It rolls off me. Like rain.'],
+    fury: ['That\u2019s it. Behind the greenkeeper\u2019s shed. Now!', 'I\u2019LL RAKE YOU!'] },
+  bunny: {
+    roast: ['Nobody\u2019s watching, Bunny. Put the phone away.', 'Two million followers and none of them can fix your swing.', 'That\u2019s a lot of filters for a very ordinary drive.', 'Film it twice if you like. It\u2019s still a bogey.', 'Your ring light has a better short game.'],
+    rattled: ['Hello? Not the face!', 'That is SO not it, babes.', 'I\u2019m literally going to cry. On camera.'],
+    fired: ['This is great content, thank you!', 'Keep going, the algorithm loves a villain.', 'Ooh, drama. Engagement is up!'],
+    fury: ['I\u2019m blocking you! With a seven iron!', 'Delete that, or I swear!'] },
+  rev: {
+    roast: ['Pray all you like, Vicar. The ball isn\u2019t listening.', 'Doesn\u2019t the Good Book say something about slow play?', 'Forgive me, Father, for I have seen your swing.', 'Even the choir\u2019s embarrassed.', 'Turn the other cheek, Rev. Both of them are sliced.'],
+    rattled: ['Oh, sugar and sandals.', 'I forgive you. Eventually. Not yet.', 'Give me strength. Preferably the physical kind.'],
+    fired: ['Blessed are the persecuted. I\u2019m having a lovely time.', 'A cross to bear. And a drive to hit.', 'I shall offer it up. And then hit it.'],
+    fury: ['Repent, you wretch!', 'Forgive me, Lord, for what I am about to do!'] },
+  kev: {
+    roast: ['Turn the music down, Kev. Better yet, turn it off.', 'Vibes first, score second? Looks like score never showed up.', 'Is the cooler the only thing in your bag that\u2019s working?', 'Your plan is to have no plan, Kev. It\u2019s working.', 'Nice speaker. Shame it plays better than you putt.'],
+    rattled: ['Bad vibes, mate. Bad vibes.', 'Alright, alright, the speaker\u2019s off.', 'You\u2019ve killed the mood, mate.'],
+    fired: ['Ha! Hype man. Cheers!', 'More bass, mate. More bass!', 'That was a drop. I felt that.'],
+    fury: ['Oi! That\u2019s my cooler you\u2019re standing near!', 'Right, mate. Encore. Come HERE!'] },
+};
+for (const n of NPCS) for (const [k, v] of Object.entries(TALK_LINES[n.id])) n.lines[k] = v;
+
 // Deal a line the rival hasn't used yet; reshuffle that pile once it is empty.
 function cannedLine(npc, kind, rng = Math.random) {
   const used = npc._used = npc._used || {}, pool = npc.lines[kind];
@@ -203,6 +250,30 @@ function planHole(pl, lead, left, points) {
   else { pl.plan = 'steady'; pl.wolfLean = null; }
   return pl.plan;
 }
+
+// ---------- trash talk ----------
+// Every dig adds to a rival's grudge and tilts them, or, if they're cool and savvy, sometimes steels them instead.
+// Too many and they come after you with a club. A grudge fades a little every hole, and rivals who tilt easily snap sooner.
+const TEMPER = ['Calm', 'Riled', 'Fuming', 'Seeing red'];
+function temperOf(pl) { const r = (pl.grudge || 0) / (pl.talkLimit || 3); return r < .25 ? 0 : r < .6 ? 1 : r < .85 ? 2 : 3; }
+function trashTalk(pl, rng = Math.random) {
+  pl.grudge = (pl.grudge || 0) + 1;
+  const fired = rng() < clamp((1 - pl.tilt) * pl.savvy * .5, 0, .45);
+  if (fired) { pl.edge = 1; pl.tiltNow = Math.max(0, (pl.tiltNow || 0) - .25); }
+  else pl.tiltNow = Math.min(1, (pl.tiltNow || 0) + .25 + .45 * pl.tilt);
+  return { fired, chase: pl.grudge >= (pl.talkLimit || 3) };
+}
+// How the chase ends: usually you're caught (and Rattled for this hole and the next); one time in five they trip over instead.
+function chaseOutcome(rng = Math.random) { const trip = rng() < .2; return { caught: !trip, scene: trip ? 'trip' : rng() < .5 ? 'across' : 'circle' }; }
+function applyChase(pl, me, out) {
+  if (out.caught) { me.shaken = 2; pl.grudge = 0; pl.tiltNow = Math.max(0, (pl.tiltNow || 0) - .5); }   // got it out of their system
+  else { pl.grudge = Math.max(0, (pl.talkLimit || 3) - 1); pl.tiltNow = 1; }                            // humiliated, and still after you
+}
+
+// A rattled golfer's swing is shakier and the meter runs faster.
+const RATTLE = 1.4, RATTLE_SPEED = 1.2;
+// Spooked (by the goose) widens it a little more, for one shot.
+function rattleSg(me, sg) { const f = (me.shaken > 0 ? RATTLE : 1) * (me.spooked ? 1.25 : 1); return f === 1 ? sg : { a: sg.a * f, d: sg.d * f }; }
 
 // Claude is used only by the Course Forger (screenshot survey and described holes), never by the rivals.
 const AI = {

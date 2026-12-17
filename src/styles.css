@@ -69,6 +69,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--yellow); color: #2a2200; }
 .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--edge); flex: none; display: inline-block; }
 .who { display: flex; align-items: center; gap: 12px; }
+img.face { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--edge); vertical-align: middle; margin-right: 6px; object-fit: cover; flex: none; }
+.badge.pic { overflow: hidden; width: 64px; height: 64px; }
+.badge.pic img { width: 100%; height: 100%; display: block; }
 .badge { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 2.5px solid var(--edge); display: grid; place-items: center; font-family: var(--display); font-size: 1.3rem; color: #12281A; box-shadow: 0 3px 0 var(--edge); }
 .bars { display: grid; grid-template-columns: auto 1fr auto; gap: 5px 10px; align-items: center; font-size: .9rem; margin-top: 10px; }
 .bar { height: 10px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 14%, transparent); overflow: hidden; }
@@ -113,6 +116,7 @@ pre.code { background: #0c2416; color: #d7f0d0; padding: 12px; border-radius: 12
 #shotinfo b { font-size: 1.1rem; color: var(--yellow); }
 .btnrow { display: flex; gap: 10px; }
 .btnrow .btn { flex: 1; }
+#talk { flex: .8; background: #ffd23f; color: #3a2a00; }
 #skip { flex: 0 0 auto; background: rgba(234, 246, 226, .14); color: #EAF6E2; border-color: rgba(234, 246, 226, .4); box-shadow: none; }
 #meter { position: relative; height: 26px; border-radius: 9px; background: rgba(234, 246, 226, .16); border: 2px solid rgba(234, 246, 226, .5); overflow: hidden; }
 #meter.idle { opacity: .45; }
@@ -127,6 +131,7 @@ pre.code { background: #0c2416; color: #d7f0d0; padding: 12px; border-radius: 12
 #chirp { position: absolute; left: 10px; top: 158px; max-width: min(78%, 360px); background: #F6FBF1; color: #12281A; padding: 8px 12px 9px; border-radius: 4px 16px 16px 16px; border: 2.5px solid #07160e; font-size: .92rem; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; z-index: 3; }
 #chirp.show { opacity: 1; transform: none; }
 #chirp b { display: flex; align-items: center; gap: 6px; font-size: .8rem; }
+#chirp .face.big { width: 30px; height: 30px; }
 #chirp .dot { width: 12px; height: 12px; border-width: 1.5px; }
 .modal { position: absolute; inset: 0; z-index: 10; background: rgba(4, 14, 8, .6); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
 .sheet { width: min(460px, 100%); background: var(--card); color: var(--ink); border: 2.5px solid var(--edge); border-radius: 20px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 6px 0 var(--edge); }
